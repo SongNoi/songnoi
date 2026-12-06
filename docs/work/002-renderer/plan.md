@@ -57,7 +57,8 @@ parses the fixture with `parseFormSchema` and passes plain JSON to one client le
    local-time rules and sent as `toISOString()` (`…Z`), which is the viewer's offset applied
    (see Date). The core then normalises it (identity).
 5. **Dev page route:** `/dev/renderer?locale=en|th`, compiled only by `next dev` (see Dev page).
-6. **Constitution 13 PATCH** to reword the message-file sentence (optional).
+6. **Constitution 13 PATCH** to reword the message-file sentence: done (constitution 1.0.1,
+   2026-12-06).
 
 ### Data flow
 
@@ -162,10 +163,13 @@ elements carry `lang={schema.meta.language}` (WCAG 3.1.2).
 Per field (React `key = fieldId + ":" + type`, so live preview keeps state of unchanged fields
 and resets a changed type, R20):
 
-- Label: `<div id=label>` with the label text and a visible required text
-  (`(required)` / `(จำเป็น)`), not colour alone; a click focuses the field's first control
-  (mouse convenience; keyboard users tab). It is not a `<label>`, because `<label for>` on a radio
-  would select it; every part names its control or group with `aria-labelledby={ids.label}`.
+- Label: `<div>` holding `<span id=label>` with only the label text, then a visible required
+  marker (`(required)` / `(จำเป็น)`, not colour alone) outside that span and `aria-hidden`; a
+  click focuses the field's first control (mouse convenience; keyboard users tab). It is not a
+  `<label>`, because `<label for>` on a radio would select it; every part names its control or
+  group with `aria-labelledby={ids.label}`, so the accessible name equals the label text exactly
+  (R17, AC23). Required is conveyed by `required` / `aria-required` on the control, or on the
+  group (fieldset / radiogroup).
 - Help `<p id=help>` only when present; error `<p id=error>` inside an always-present
   `aria-live="polite"` container. `ids.describedBy` lists only ids that have content (edge case
   "no empty element tied").
@@ -175,10 +179,12 @@ and resets a changed type, R20):
   focusable (`tabIndex=-1`) box; `console.warn` naming the type when
   `process.env.NODE_ENV !== "production"` (React's own convention, replaced by every bundler).
   `validateResponse` already reports `unknown_field_type` for it, so submit is blocked and the
-  summary links to the notice.
+  summary links to the notice. Both the in-place notice and the summary link use the renderer
+  text `input.unsupported`, not the generic `issue.unknown_field_type` text.
 - `FieldBoundary` (the one class component; React has no hook boundary) catches a throwing
   `Render`, shows the same notice and records the field as failed; a failed field gets a
-  synthetic error (`unsupported` text) so submit stays blocked even when optional.
+  synthetic error (`input.unsupported` text, in the notice and the summary link) so submit stays
+  blocked even when optional.
 
 State: `values: Record<fieldId, { type, value, inputError? }>`, `dirty` and `shown` sets,
 `summary` (issues of the last submit), `busy`. A stored entry counts only when the schema still has
@@ -251,7 +257,8 @@ choice row, focus ring `sn:focus-visible:outline-2 sn:outline-offset-2`), `aria-
 Structure: a `role="group"` named by the field label and described by the format hint (and the
 error). Inside, three labelled text inputs in D / M / Y order for every language (AC15 uses it
 for both): visible small labels "Day", "Month", "Year (BE)" / "Year", `inputMode="numeric"`,
-`autoComplete="off"`, each `aria-labelledby="{field label} {part label}"` and
+`autoComplete="off"`, each `aria-labelledby="{ids.label} {part label id}"` (name = "<label> <part name>", required
+marker excluded) and
 `aria-describedby` = hint (+ error). `id={ids.input}` is on Day, so summary links land there.
 With `includeTime`, a second row "Time (24-hour)" with Hour and Minute inputs, built the same way.
 Hint texts: `field.date.hint_be` "Day / month / Buddhist Era year, e.g. 4 11 2569",
@@ -313,7 +320,9 @@ later schema item, not needed here.
 
 Panels show each issue at the control its first path segment names (option rows by index), via
 `t.issue`. Numeric controls use `numeric-setting.tsx` (the number parser; unparsable text shows
-`issue.invalid` locally and emits nothing). Option panels: one row per option (label input,
+`issue.invalid` locally and emits nothing). An optional numeric control (minLength, maxLength,
+min, max, minSelections, maxSelections, maxSize) left empty omits its key from the candidate
+config (unset). Option panels: one row per option (label input,
 "Move up", "Move down", "Remove" buttons named with the option label), "Add option" appends
 `{ id: generateId(), label: "" }` (blank → `required` at that row until typed). Moves keep focus
 on the moved button (rows keyed by option ID); removal moves focus to the next row's label or
@@ -504,37 +513,47 @@ R15–R20); **002b** = steps 7–9 with their Settings, a11y and dev-page covera
 
 ## Proof
 
-| AC   | Proof                                                                                                                                                                                             |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC1  | `test/types/define-field-ui.test-d.ts` (`pnpm typecheck`)                                                                                                                                         |
-| AC2  | `test/browser/plugin-field.test.tsx` (fixture field via `defineField` + `defineFieldUI`, registered next to built-ins, renders, validates, submits); eslint rule on `src/fields/**` (`pnpm lint`) |
-| AC3  | `test/node/public-api.test.ts` registry case (throws `FieldDefinitionError`, `duplicate_field_type {type}`, message has no display text)                                                          |
-| AC4  | `test/browser/form-renderer.test.tsx` "unsupported" + "throwing Render" (notice with label, `console.warn` spy, submit blocked, summary link focuses notice)                                      |
-| AC5  | `form-renderer.test.tsx` "structure" (order, line breaks, required text; injection string renders literally, no `b`/`img` element)                                                                |
-| AC6  | `form-renderer.test.tsx` "submit contract" (output equals `validateResponse`; invalid never calls; `fetch` / `XMLHttpRequest.prototype.open` spies untouched); lint bans the globals              |
-| AC7  | `test/node/messages.test.ts` (every `issueSchema` option code, sample params, no `{`, `}` or `#` left, en and th)                                                                                 |
-| AC8  | `form-renderer.test.tsx` "error timing"                                                                                                                                                           |
-| AC9  | `form-renderer.test.tsx` "error summary"                                                                                                                                                          |
-| AC10 | `form-renderer.test.tsx` "busy submit" (pending promise, second submit, rejection keeps values)                                                                                                   |
-| AC11 | `test/browser/text.test.tsx`                                                                                                                                                                      |
-| AC12 | `test/node/number-input.test.ts` (conversions) + `test/browser/number-rating.test.tsx` (omitted when empty, `not_integer`, `invalid` shown)                                                       |
-| AC13 | `number-rating.test.tsx` rating cases                                                                                                                                                             |
-| AC14 | `test/browser/options.test.tsx`                                                                                                                                                                   |
-| AC15 | `test/node/date-input.test.ts` (BE/Gregorian, Thai digits, `be_year`, range) + `test/browser/date.test.tsx` (submits; `includeTime` in `Asia/Bangkok` → `2026-11-04T10:30:00.000Z`)               |
-| AC16 | `date.test.tsx` keyboard-only entry in `en` and `th`, hint in accessible description, error announced and tied; `e2e/renderer-dev-page.spec.ts` axe scoped to the date fields in `en` and `th`    |
-| AC17 | `test/browser/file.test.tsx` (fake `upload`, order, remove, refusals before upload, rejection, pending blocks submit)                                                                             |
-| AC18 | `file.test.tsx` "no upload"                                                                                                                                                                       |
-| AC19 | `test/browser/settings.test.tsx` (controls per type = config keys; every emitted config equals its core parse; `invalid_range` shown, nothing emitted; 2 MB → 2000000)                            |
-| AC20 | `settings.test.tsx` option editor (new ID passes `idSchema`, unique; rename/keyboard reorder/remove keep other IDs)                                                                               |
-| AC21 | `messages.test.ts` (parity, no empty text, override replaces exactly one key, other-locale/unknown keys ignored) + `form-renderer.test.tsx` `locale="th"` chrome                                  |
-| AC22 | `renderer-dev-page.spec.ts` "typography" (computed line-height = 1.75 × font-size for every text element under `[data-songnoi]`; no `text-overflow: ellipsis` / `nowrap`; long Thai label wraps)  |
-| AC23 | `test/browser/a11y.test.tsx` (each part and panel: accessible name, description, invalid and required states)                                                                                     |
-| AC24 | `renderer-dev-page.spec.ts` "axe" (en, th; form and Settings), "keyboard-only fill and submit", "focus indicator" (outline or box-shadow on every focused control)                                |
-| AC25 | `renderer-dev-page.spec.ts` "renders all fields and panels, fake uploader, answers shown"; `e2e/smoke.spec.ts` "dev page is 404 in production"                                                    |
-| AC26 | `test/node/dist.test.ts` (ESM only, React peer); eslint `apps/web` import ban (`pnpm lint`); `git diff --quiet origin/main...HEAD -- packages/schema` (converge/review); CI `changeset status`    |
-| AC27 | `renderer-dev-page.spec.ts` same-origin request tracker (reused from `smoke.spec.ts`); `dist.test.ts` URL scan of `dist/*.js` and `dist/styles.css` (allow-list: none expected)                   |
-| AC28 | `form-renderer.test.tsx` "schema change keeps unchanged answers"                                                                                                                                  |
+| AC   | Proof                                                                                                                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AC1  | `test/types/define-field-ui.test-d.ts` (`pnpm typecheck`)                                                                                                                                                    |
+| AC2  | `test/browser/plugin-field.test.tsx` (fixture field via `defineField` + `defineFieldUI`, registered next to built-ins, renders, validates, submits); eslint rule on `src/fields/**` (`pnpm lint`)            |
+| AC3  | `test/node/public-api.test.ts` registry case (throws `FieldDefinitionError`, `duplicate_field_type {type}`, message has no display text)                                                                     |
+| AC4  | `test/browser/form-renderer.test.tsx` "unsupported" + "throwing Render" (notice with label, `console.warn` spy, submit blocked, summary link focuses notice)                                                 |
+| AC5  | `form-renderer.test.tsx` "structure" (order, line breaks, required text; injection string renders literally, no `b`/`img` element)                                                                           |
+| AC6  | `form-renderer.test.tsx` "submit contract" (output equals `validateResponse`; invalid never calls; `fetch` / `XMLHttpRequest.prototype.open` spies untouched); lint bans the globals                         |
+| AC7  | `test/node/messages.test.ts` (every `issueSchema` option code, sample params, no `{`, `}` or `#` left, en and th)                                                                                            |
+| AC8  | `form-renderer.test.tsx` "error timing"                                                                                                                                                                      |
+| AC9  | `form-renderer.test.tsx` "error summary"                                                                                                                                                                     |
+| AC10 | `form-renderer.test.tsx` "busy submit" (pending promise, second submit, rejection keeps values)                                                                                                              |
+| AC11 | `test/browser/text.test.tsx`                                                                                                                                                                                 |
+| AC12 | `test/node/number-input.test.ts` (conversions) + `test/browser/number-rating.test.tsx` (omitted when empty, `not_integer`, `invalid` shown)                                                                  |
+| AC13 | `number-rating.test.tsx` rating cases                                                                                                                                                                        |
+| AC14 | `test/browser/options.test.tsx`                                                                                                                                                                              |
+| AC15 | `test/node/date-input.test.ts` (BE/Gregorian, Thai digits, `be_year`, range) + `test/browser/date.test.tsx` (submits; `includeTime` in `Asia/Bangkok` → `2026-11-04T10:30:00.000Z`)                          |
+| AC16 | `date.test.tsx` keyboard-only entry in `en` and `th`, hint in accessible description, error announced and tied; `e2e/renderer-dev-page.spec.ts` axe scoped to the date fields in `en` and `th`               |
+| AC17 | `test/browser/file.test.tsx` (fake `upload`, order, remove, refusals before upload, rejection, pending blocks submit)                                                                                        |
+| AC18 | `file.test.tsx` "no upload"                                                                                                                                                                                  |
+| AC19 | `test/browser/settings.test.tsx` (controls per type = config keys; every emitted config equals its core parse; `invalid_range` shown, nothing emitted; 2 MB → 2000000; empty optional numeric → key omitted) |
+| AC20 | `settings.test.tsx` option editor (new ID passes `idSchema`, unique; rename/keyboard reorder/remove keep other IDs)                                                                                          |
+| AC21 | `messages.test.ts` (parity, no empty text, override replaces exactly one key, other-locale/unknown keys ignored) + `form-renderer.test.tsx` `locale="th"` chrome                                             |
+| AC22 | `renderer-dev-page.spec.ts` "typography" (computed line-height = 1.75 × font-size for every text element under `[data-songnoi]`; no `text-overflow: ellipsis` / `nowrap`; long Thai label wraps)             |
+| AC23 | `test/browser/a11y.test.tsx` (each part and panel: exact accessible name equal to the label text, no required marker; description, invalid and required states)                                              |
+| AC24 | `renderer-dev-page.spec.ts` "axe" (en, th; form and Settings), "keyboard-only fill and submit", "focus indicator" (outline or box-shadow on every focused control)                                           |
+| AC25 | `renderer-dev-page.spec.ts` "renders all fields and panels, fake uploader, answers shown"; `e2e/smoke.spec.ts` "dev page is 404 in production"                                                               |
+| AC26 | `test/node/dist.test.ts` (ESM only, React peer); eslint `apps/web` import ban (`pnpm lint`); `git diff --quiet origin/main...HEAD -- packages/schema` (converge/review); CI `changeset status`               |
+| AC27 | `renderer-dev-page.spec.ts` same-origin request tracker (reused from `smoke.spec.ts`); `dist.test.ts` URL scan of `dist/*.js` and `dist/styles.css` (allow-list: none expected)                              |
+| AC28 | `form-renderer.test.tsx` "schema change keeps unchanged answers"                                                                                                                                             |
 
 ## Complexity tracking
 
 No principle is bent. Constitution 14 (SHOULD) is justified in the Constitution check.
+
+## Revision 2026-12-06 (/analyze)
+
+Corrections only; the approved design is unchanged.
+
+- **F1** — accessible name equals the label text: own id on the text, `aria-hidden` marker outside
+  it, required via `aria-required`; date parts likewise; Proof AC23 asserts the exact name.
+- **F3** — unsupported fields use `input.unsupported` in the notice and the summary link.
+- **F6** — empty optional numeric Settings controls omit the key; Proof AC19 extended.
+- **F10** — constitution 13 PATCH is done (1.0.1).
