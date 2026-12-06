@@ -97,10 +97,14 @@ Each requirement lists the stories it serves.
 - **R1 — Typed binding** (US1). `defineFieldUI(fieldDefinition, { Render, Settings, Chart? })`
   returns a binding whose part props are typed from the core's inferred config and answer types:
   - `Render` receives the parsed config, the current value, a change callback, a blur callback,
-    the locale, whether the field is in error, and what it needs to tie its inputs to the label,
-    help and error text.
-  - `Settings` receives the parsed config, a change callback that takes a config of the same
-    type, and the locale.
+    the locale, the form `language` (the date era depends on it), whether the field is in error,
+    what it needs to tie its inputs to the label, help and error text, the `fieldId`, and the
+    host's `upload` function (file only; may be absent).
+  - `Settings` receives the parsed config, the config issues to show, a change callback that
+    takes an unparsed candidate config of the same type, and the locale. It does not parse.
+  - `<FieldSettings>` is the public mount point for `Settings`: it parses each candidate with the
+    core's config schema, maps issues (R6) back to `Settings`, and emits only parse output (R14).
+    Hosts such as 004 mount `<FieldSettings>`, never `binding.Settings` directly.
   - `Chart` is optional and has no built-in implementation in this item (008).
 
   A binding whose parts expect a different config or answer type than its core fails
@@ -121,7 +125,8 @@ Each requirement lists the stories it serves.
     form cannot be submitted. The error summary links to the notice.
 
   A bound `Render` that throws is handled the same way, for that field only; submit stays
-  blocked. **(Owner decision, 2026-12-06)**
+  blocked. In both cases the notice, and the error summary link to it, show the renderer's
+  "unsupported field" text, not the generic issue text. **(Owner decision, 2026-12-06)**
 
 **Form rendering and validation**
 
@@ -225,10 +230,11 @@ Each requirement lists the stories it serves.
   - Without `upload`, the field shows an "uploads unavailable" notice and cannot be answered.
 - **R14 — Settings for the 9 built-ins** (US4). Each `Settings` panel edits only its type's config
   (table below). Label, help and required belong to 004.
-  - The panel emits a config only when it parses with the core's config schema. What it emits is
-    that parse output, with defaults written in.
-  - While the admin's input is invalid (for example `minLength` > `maxLength`), the panel shows
-    the mapped config issue (R6) at the control concerned and emits nothing.
+  - `<FieldSettings>` emits a config only when the candidate from `Settings` parses with the
+    core's config schema. What it emits is that parse output, with defaults written in.
+  - While the admin's input is invalid (for example `minLength` > `maxLength`), `<FieldSettings>`
+    passes the mapped config issue (R6) to `Settings`, which shows it at the control concerned,
+    and emits nothing.
   - Option panels add, rename, remove and reorder options. Reordering uses keyboard-operable move
     controls; drag-and-drop is 004's job. A new option gets an ID from `generateId`. Existing
     option IDs never change.
@@ -257,11 +263,14 @@ Each requirement lists the stories it serves.
   - The host may override any text per locale. Keys it does not override fall back to the
     shipped text.
   - The `locale` prop (`en` | `th`, default `en`) picks the texts. Respondent hosts derive it with
-    `resolveRespondentLocale(meta.language)`. `Settings` hosts pass the admin's locale.
+    `resolveRespondentLocale(meta.language)`, which is the web app's helper (005 uses it). Third-party
+    hosts pass `locale` themselves, and the renderer exports no locale-resolution helper.
+    `Settings` hosts pass the admin's locale.
   - Form content is shown as written, whatever the locale.
 - **R16 — Thai typography** (US5). All text the renderer shows has a line height of 1.75. No
   renderer text is truncated or ellipsised: long labels, options and file names wrap. Thai vowel
-  and tone marks are never clipped. The renderer loads no font; it uses the host's font (the web
+  and tone marks are never clipped: text containers set no `overflow: hidden` with a fixed height
+  (checked by AC22). The renderer loads no font; it uses the host's font (the web
   app bundles Kanit, ADR 0003).
 - **R17 — WCAG 2.1 AA** (US5, US3, US4). Every `<FormRenderer>` field and `Settings` control:
   - has a programmatic name: its label, or the group name for choice, checkbox and rating groups;
@@ -302,7 +311,7 @@ Each requirement lists the stories it serves.
   - `Chart` is optional on `defineFieldUI` (008);
   - `onSubmit` and `locale` are the 005 wiring points;
   - `upload` is the 006 wiring point;
-  - `Settings` and `<FormRenderer>` are what 004 mounts. When the schema prop changes while
+  - `<FieldSettings>` (not `binding.Settings`) and `<FormRenderer>` are what 004 mounts. When the schema prop changes while
     mounted (live preview), the form shows the new schema. It keeps the answers of fields whose
     `fieldId` and `type` are unchanged and drops the rest, so `onSubmit` never sees an unknown
     field.
@@ -398,7 +407,8 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       names the type and carries no display text. (R2)
 - [ ] **AC4** A schema with a type missing from the UI registry: the other fields work, the notice
       shows the label in place, a development warning names the type, and nothing throws. Submit
-      is blocked, with a summary link to the notice. A plugin `Render` that throws gives the same
+      is blocked, with a summary link to the notice. The notice and the link show the renderer's
+      "unsupported field" text, not the generic issue text. A plugin `Render` that throws gives the same
       result. (R3)
 - [ ] **AC5** `<FormRenderer>` shows the title, the description with its line breaks, and fields in
       schema order, each with label, help and a text required marker. A label, help, option or
@@ -414,12 +424,14 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       (R7)
 - [ ] **AC9** A failed submit focuses the summary. The summary lists each invalid field as
       "label: message" in field order, and activating a link focuses that field's first input. A
-      successful submit removes the summary. (R7)
+      successful submit removes the summary. A set-level issue not tied to one field also appears
+      in the summary. (R5, R7)
 - [ ] **AC10** While a promise returned by `onSubmit` is pending, the form is marked busy and a
       second submit does not call `onSubmit`. After a rejection, the form stays filled. (R8)
 - [ ] **AC11** Text family: the counter appears only with `maxLength` and shows the grapheme count
       of the trimmed text (`สวัสดี` → 4, `👨‍👩‍👧‍👦` → 1). Typing past the limit is not cut and
-      shows `too_long`. `textarea` keeps line breaks. (R9)
+      shows `too_long`. Crossing the limit is announced in a polite live region. `textarea` keeps
+      line breaks. (R9)
 - [ ] **AC12** Number conversions: `๑๒๓` → 123, `1,234.5` → 1234.5, `-๐.๕` → -0.5, `+7` → 7.
       `1,2`, `1e3`, `12abc` and `--1` give `invalid`. Empty is omitted. `1.5` with `integer` gives
       `not_integer`. (R10)
@@ -443,11 +455,12 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       The answer is the returned IDs in pick order, and removing a file drops its ID. Picks over
       `maxFiles`, over `maxSize` or outside `allowedTypes` are refused before `upload` is called,
       with a message. A rejected upload shows an error and adds no ID. Submit while an upload is
-      pending is refused. (R13)
+      pending is refused, and the uploading state shows while it is pending. (R13)
 - [ ] **AC18** File without `upload`: the "uploads unavailable" notice shows. A required file field
       blocks submit with `required`; an optional one submits without the key. (R13)
-- [ ] **AC19** Each built-in `Settings` panel shows controls for exactly its type's config keys.
-      Every config it emits equals that config's parse by the core's config schema. Entering
+- [ ] **AC19** Each built-in `Settings` panel, mounted through `<FieldSettings>`, shows controls for
+      exactly its type's config keys. Every config `<FieldSettings>` emits equals that config's
+      parse by the core's config schema, defaults written in. Entering
       `minLength` 5 with `maxLength` 3 shows the `invalid_range` message and emits nothing. File
       `maxSize` entered as 2 MB emits 2000000. (R14)
 - [ ] **AC20** Option `Settings`: an added option gets a new ID that passes `idSchema` and differs
@@ -458,7 +471,10 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       override replaces exactly the overridden text, and the others fall back. `locale="th"`
       renders Thai chrome. (R15)
 - [ ] **AC22** In Chromium, renderer text has a computed line height of 1.75 × its font size. No
-      renderer element truncates or ellipsises text, and a long Thai label wraps in full. (R16)
+      renderer element truncates or ellipsises text, and a long Thai label wraps in full. A Thai
+      label with stacked marks (for example "ผู้ที่ตั้งใจ") renders in an element whose computed
+      line height is at least 1.75 × its font size and which has no overflow clipping (no
+      `overflow: hidden` with a fixed height on text containers). (R16)
 - [ ] **AC23** Component accessibility tests per built-in field and `Settings` panel: the accessible
       name equals the label (the group name for groups). Help, hint, counter and error text are in
       the accessible description. Invalid and required states are exposed. (R17)
@@ -543,3 +559,4 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
   shows an "unsupported field" notice and blocks submit (R3); (b) file `maxSize` is entered in
   MB, 1 MB = 1,000,000 bytes (R14); (c) the dev page answers 404 in production (R18); (d)
   tabbing past an untouched field shows no error until submit (R7). Owner decision, 2026-12-06. → R3, R7, R14, R18.
+- /analyze remediation (F2, F3, F4, F5, F8, F12): wording and AC additions only; no new decision.
