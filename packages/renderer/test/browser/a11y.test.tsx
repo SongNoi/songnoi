@@ -96,6 +96,8 @@ interface Case {
   /** Elements whose description must hold the help, the hints and the error. */
   described: (root: ParentNode) => Element[]
   required: (root: ParentNode) => Alt
+  /** Roles that cannot carry `aria-required` (ARIA 1.2): required state is in the description. */
+  requiredViaDescription?: true
   /** Empty when the role cannot carry `aria-invalid` (the error is then in the description). */
   invalid: (root: ParentNode) => Alt
   /** Hint and counter texts that belong to the field's description. */
@@ -182,6 +184,7 @@ const CASES: Case[] = [
     named: (r) => one(r, '[role="group"]'),
     described: (r) => one(r, '[role="group"]'),
     required: (r) => same(one(r, '[role="group"]')),
+    requiredViaDescription: true,
     invalid: (r) => same(one(r, '[role="group"]')),
     hints: (tr) => [tr.text("field.checkbox.hint_range", { min: 2, max: 3 })],
     inner: (r, _tr, loc) =>
@@ -229,6 +232,7 @@ const CASES: Case[] = [
     named: (r) => one(r, FILE_GROUP),
     described: (r) => one(r, FILE_GROUP),
     required: (r) => same(one(r, FILE_GROUP)),
+    requiredViaDescription: true,
     invalid: (r) => same(one(r, FILE_GROUP)),
     hints: () => [],
     inner: (r, tr) =>
@@ -300,20 +304,32 @@ describe.each(CASES)("AC23: $type Render (through <FormRenderer>)", (c) => {
     })
 
     it("exposes required through aria-required or required, and optional does not", () => {
+      const marker = chrome(loc.locale)["form.required"]
       const required = mount(c, loc, { required: true })
       const els = c.required(required.container)
-      expect(
-        els.some(
-          (alt) =>
-            alt.length > 0 &&
-            alt.every((el) => attr(el, "aria-required") === "true" || el.matches(":required")),
-        ),
-      ).toBe(true)
+      if (c.requiredViaDescription) {
+        // AC23: role=group takes no aria-required; "required" is in the accessible description.
+        for (const el of els.flat()) {
+          expect(attr(el, "aria-required")).toBeNull()
+          expect(accessibleDescription(el)).toContain(marker)
+        }
+        expect(els.flat().length).toBeGreaterThan(0)
+        expect(danglingIds(required.container)).toEqual([])
+      } else {
+        expect(
+          els.some(
+            (alt) =>
+              alt.length > 0 &&
+              alt.every((el) => attr(el, "aria-required") === "true" || el.matches(":required")),
+          ),
+        ).toBe(true)
+      }
       cleanup()
       const optional = mount(c, loc, { required: false })
       for (const el of c.required(optional.container).flat()) {
         expect(attr(el, "aria-required")).not.toBe("true")
         expect(el.matches(":required")).toBe(false)
+        expect(accessibleDescription(el)).not.toContain(marker)
       }
     })
 

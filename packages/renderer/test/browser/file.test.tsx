@@ -14,7 +14,7 @@ import { cleanup, render } from "./render-helper"
 afterEach(cleanup)
 
 const registry = createFieldUIRegistry([fileFieldUI])
-const MB = 1024 * 1024
+const MB = 1_000_000
 
 const file = (name: string, type: string, size = 3) =>
   new File([new Uint8Array(size)], name, { type })
@@ -193,6 +193,16 @@ describe("AC17: file with an upload function", () => {
     expect(upload.mock.calls.map(([f]) => f.name)).toEqual(["small.pdf"])
     expect(form.status()).toContain(
       form.t.text("field.file.too_large", { name: "big.pdf", max: 1 }),
+    )
+  })
+
+  it("refuses a file over maxSize 2_000_000 with a 2 MB limit (MB is 10^6 bytes)", async () => {
+    const upload = vi.fn<Upload>((f) => Promise.resolve(`id-${f.name}`))
+    const form = mount({ upload, config: { maxFiles: 2, maxSize: 2_000_000 } })
+    await form.pick(file("big.pdf", "application/pdf", 2_000_001), pdf("small.pdf"))
+    expect(upload.mock.calls.map(([f]) => f.name)).toEqual(["small.pdf"])
+    expect(form.status()).toContain(
+      form.t.text("field.file.too_large", { name: "big.pdf", max: 2 }),
     )
   })
 
