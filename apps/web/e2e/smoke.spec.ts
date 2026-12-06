@@ -1,17 +1,6 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
 
-/** Fails the test if the page talks to any origin other than the app itself (spec R31). */
-function trackThirdPartyRequests(page: Page, baseURL: string | undefined) {
-  if (!baseURL) throw new Error("baseURL is not configured")
-  const appOrigin = new URL(baseURL).origin
-  const offenders: string[] = []
-  page.on("request", (request) => {
-    const url = request.url()
-    if (url.startsWith("data:") || url.startsWith("blob:")) return
-    if (new URL(url).origin !== appOrigin) offenders.push(url)
-  })
-  return offenders
-}
+import { trackThirdPartyRequests } from "./same-origin"
 
 test("home page renders in English by default", async ({ page, baseURL }) => {
   const offenders = trackThirdPartyRequests(page, baseURL)
@@ -32,4 +21,11 @@ test("switching to Thai updates the UI and <html lang>", async ({ page, baseURL 
   await page.reload()
   await expect(page.locator("html")).toHaveAttribute("lang", "th")
   expect(offenders, "third-party requests").toEqual([])
+})
+
+// The dev page is compiled only by `next dev` (plan: Dev page); the production build has no route.
+test("the renderer dev page answers 404 in the production build (AC25)", async ({ request }) => {
+  for (const path of ["/dev/renderer", "/dev/renderer?locale=th"]) {
+    expect((await request.get(path)).status(), path).toBe(404)
+  }
 })

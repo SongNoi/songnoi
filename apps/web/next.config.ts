@@ -1,5 +1,6 @@
 import type { NextConfig } from "next"
 import path from "node:path"
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants"
 import createNextIntlPlugin from "next-intl/plugin"
 import { loadRootEnv } from "./load-root-env"
 
@@ -16,4 +17,11 @@ const config: NextConfig = {
   poweredByHeader: false,
 }
 
-export default withNextIntl(config)
+// `*.dev.tsx` pages (the renderer dev page) are compiled by `next dev` only, so a production build
+// has no such route and answers 404.
+export default (phase: string) =>
+  withNextIntl(
+    phase === PHASE_DEVELOPMENT_SERVER
+      ? { ...config, pageExtensions: ["dev.tsx", "tsx", "ts", "jsx", "js"] }
+      : config,
+  )

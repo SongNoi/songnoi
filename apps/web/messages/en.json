@@ -16,5 +16,12 @@
   },
   "respond": {
     "poweredBy": "Made with SongNoi"
+  },
+  "dev": {
+    "title": "Renderer dev page",
+    "form": "Form",
+    "settings": "Settings",
+    "answers": "Last submitted answers",
+    "config": "Last emitted config"
   }
 }

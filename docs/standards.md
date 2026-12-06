@@ -67,7 +67,8 @@ files and `pnpm-lock.yaml`.
 
 - Server Components by default; `"use client"` as low as possible.
 - No hard-coded user-facing text: add the key to both `messages/en.json` and
-  `messages/th.json`.
+  `messages/th.json`. In `@songnoi/renderer`, add it to both of its own `en`/`th` tables
+  (ADR 0003); hosts may override them.
 - Check Thai rendering (line breaks, vowels/tone marks, line height) and Nielsen's heuristics.
 
 ## Testing

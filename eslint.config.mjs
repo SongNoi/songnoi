@@ -112,6 +112,53 @@ const schemaSrcRules = (extraPatterns = []) => ({
   ],
 })
 
+// Guard rails for @songnoi/renderer `src/` (spec 002, constitution 2, ADR 0013): no network, no raw
+// markup, no import of the web app, explicit-locale Intl, and no class that clips text (AC22). Flat
+// config replaces rule options, so the "use server" ban and the Intl selectors are repeated.
+const rendererNoNetworkGlobals = ["fetch", "XMLHttpRequest", "WebSocket"].map((name) => ({
+  name,
+  message: "@songnoi/renderer makes no network call; the host passes callbacks (AC6).",
+}))
+
+const WEB_APP_MESSAGE = "@songnoi/renderer must not depend on the web app (AC26)."
+const RAW_MARKUP_MESSAGE = "Render answers and text as React children, never as markup (AC5)."
+const CLIPPING_CLASSES = "truncate|line-clamp|text-ellipsis|whitespace-nowrap"
+const CLIPPING_MESSAGE = "Text must wrap, not be clipped: use break-words (AC22)."
+const rendererSyntax = [
+  { selector: USE_SERVER_INLINE, message: DEFINE_ACTION_ONLY },
+  { selector: USE_SERVER_FILE, message: DEFINE_ACTION_ONLY },
+  ...noDefaultIntl,
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: RAW_MARKUP_MESSAGE,
+  },
+  { selector: "Property[key.name='dangerouslySetInnerHTML']", message: RAW_MARKUP_MESSAGE },
+  {
+    selector: `Literal[value=/(^|[\\s:!])(${CLIPPING_CLASSES})(-|\\s|$)/]`,
+    message: CLIPPING_MESSAGE,
+  },
+  {
+    selector: `TemplateElement[value.raw=/(^|[\\s:!])(${CLIPPING_CLASSES})(-|\\s|$)/]`,
+    message: CLIPPING_MESSAGE,
+  },
+]
+
+const rendererRules = (extraPatterns = []) => ({
+  "no-restricted-imports": [
+    "error",
+    {
+      patterns: [
+        { group: ["**/apps/web/**", "@songnoi/web", "@songnoi/web/**"], message: WEB_APP_MESSAGE },
+        ...extraPatterns,
+      ],
+    },
+  ],
+  "no-restricted-globals": ["error", ...rendererNoNetworkGlobals],
+  "no-restricted-syntax": ["error", ...rendererSyntax],
+})
+
+const PUBLIC_API_ONLY = "Built-in fields import only the public API (src/api.ts) (constitution 2)."
+
 export default [
   ...base({ tsconfigRootDir: import.meta.dirname }),
   ...react.map((c) => ({ ...c, files: ["packages/renderer/**/*.{ts,tsx}"] })),
@@ -125,5 +172,14 @@ export default [
           "Built-in fields import only the public API (src/api.ts) and zod (constitution 2).",
       },
     ]),
+  },
+  { files: ["packages/renderer/src/**/*.{ts,tsx}"], rules: rendererRules() },
+  {
+    files: ["packages/renderer/src/fields/*.{ts,tsx}"],
+    rules: rendererRules([{ regex: "^\\.\\./(?!api$)", message: PUBLIC_API_ONLY }]),
+  },
+  {
+    files: ["packages/renderer/src/fields/shared/**/*.{ts,tsx}"],
+    rules: rendererRules([{ regex: "^\\.\\./(?!\\.\\./api$)", message: PUBLIC_API_ONLY }]),
   },
 ]
