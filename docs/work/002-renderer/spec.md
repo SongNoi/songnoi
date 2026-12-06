@@ -101,8 +101,10 @@ Each requirement lists the stories it serves.
     renderer texts), whether the field is required, whether the field is in error,
     what it needs to tie its inputs to the label, help and error text, the `fieldId`, and the
     host's `upload` function (file only; may be absent).
-  - `Settings` receives the parsed config, the config issues to show, a change callback that
-    takes an unparsed candidate config of the same type, and the locale. It does not parse.
+  - `Settings` receives the current draft config (shaped like the config but possibly invalid),
+    the config issues to show, a change callback that takes an unparsed candidate of the same
+    shape, the locale and `t`. It does not parse. When the host passes a different `config` to
+    `<FieldSettings>` (another field, an external reset), the draft and shown issues reset to it.
   - `<FieldSettings>` is the public mount point for `Settings`: it parses each candidate with the
     core's config schema, maps issues (R6) back to `Settings`, and emits only parse output (R14).
     Hosts such as 004 mount `<FieldSettings>`, never `binding.Settings` directly.

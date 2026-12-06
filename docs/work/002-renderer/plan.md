@@ -99,7 +99,7 @@ src/styles.css               Tailwind entry: theme + utilities, prefix(sn), base
 Public runtime exports (pinned by `test/node/public-api.test.ts`, like 001's): `defineFieldUI`,
 `createFieldUIRegistry`, `FormRenderer`, `FieldSettings`, `builtInFieldUIs` and the nine named
 bindings `textFieldUI` … `fileFieldUI`. Public types: `FieldUIBinding`, `FieldUIRegistry`,
-`RenderProps`, `SettingsProps`, `ChartProps`, `FormRendererProps`, `FieldSettingsProps`,
+`RenderProps`, `SettingsProps`, `SettingsDraft`, `ChartProps`, `FormRendererProps`, `FieldSettingsProps`,
 `Locale`, `MessageKey`, `RendererMessages`, `MessageOverrides`, `Translator`, `Upload`,
 `InputErrorKey`. `VERSION` (placeholder) is removed. Exports map gains `"./styles.css"`.
 
@@ -124,7 +124,9 @@ interface RenderProps<C, A> {
   ids: { input: string; label: string; describedBy: string | undefined }
   upload: Upload | undefined
 }
-type SettingsDraft<C> = Partial<C> // raw candidate: any subset of keys, values may be invalid
+// Type-shaped only: values may break config rules (min > max, blank label); text that does not
+// parse as a number never reaches the draft, it stays in its control (numeric-setting).
+type SettingsDraft<C> = Partial<C>
 interface SettingsProps<C> {
   value: SettingsDraft<C> // the current draft (not necessarily a valid C)
   onChange(candidate: SettingsDraft<C>): void
@@ -321,8 +323,9 @@ renders `binding.Settings` with `value={draft}`, `t`, and `issues`. Types: `@son
 only the parsed `FieldConfig<D>`; `FieldDefinition.config` is `z.ZodType<Config>`, whose input is
 `unknown`, so `z.input` gives nothing useful. The renderer therefore uses `SettingsDraft<C> =
 Partial<C>` (no schema change). Draft reset (N2): hosts pass `key={fieldId}`; additionally the
-draft resets to `config` and shown issues clear whenever the `config` prop changes identity to a
-value other than the last one `FieldSettings` emitted (a ref holds it). On each candidate it calls
+draft resets to `config` and shown issues clear whenever the `config` prop is not deep-equal
+(structural JSON comparison) to the last config `FieldSettings` emitted (a ref holds it), so a host
+that clones the emitted config does not lose the draft. On each candidate it calls
 `parseConfig(field, candidate)` = `parseFormSchema({ schemaVersion: 1, meta: { title: "x",
 language: "en" }, fields: [{ fieldId: "x", type, label: "x", config: candidate }] },
 createFieldRegistry([field]))`. Ok → host `onChange(schema.fields[0].config)` (the core's parse
@@ -334,7 +337,8 @@ later schema item, not needed here.
 
 Panels show each issue at the control its first path segment names (option rows by index), via
 `t.issue`. Numeric controls use `numeric-setting.tsx` (the number parser; unparsable text shows
-`issue.invalid` locally and emits nothing). An optional numeric control (minLength, maxLength,
+`settings.notANumber` locally and emits nothing; while any control of the panel holds such local
+error text, the panel emits no candidate at all, even for edits to other controls). An optional numeric control (minLength, maxLength,
 min, max, minSelections, maxSelections, maxSize) left empty omits its key from the candidate
 config (unset). Option panels: one row per option (label input,
 "Move up", "Move down", "Remove" buttons named with the option label), "Add option" appends
@@ -580,3 +584,6 @@ SettingsDraft<C>)`, `SettingsDraft<C> = Partial<C>`; schema's config input type 
   Texts; `src/api.ts` exports them.
 - **N6** — dev warning guarded with `typeof process !== "undefined"`.
 - **N8** — task estimate 37. **N11** — array params use `Intl.ListFormat` conjunction.
+- **M2/M4/M5/L3** (third `/analyze` pass, main session) — `SettingsDraft` is type-shaped only;
+  draft reset compares deep-equal to the last emitted config; a local numeric parse error blocks
+  emission for the whole panel; that local error uses `settings.notANumber`, not `issue.invalid`.
