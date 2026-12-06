@@ -271,7 +271,11 @@ for (const locale of LOCALES) {
         for (const root of document.querySelectorAll("[data-songnoi]")) {
           for (const e of [root, ...root.querySelectorAll("*")]) {
             if (!own(e) && !control.test(e.tagName)) continue
-            if (e.tagName === "OPTION") continue
+            // native select: owner-accepted platform limits (plan Nielsen (a)); hidden or
+            // visually hidden elements show no text, so they cannot be truncated or clipped
+            if (e.tagName === "OPTION" || e.tagName === "SELECT") continue
+            const hidden = e instanceof HTMLElement && e.offsetWidth <= 1 && e.offsetHeight <= 1
+            if (hidden || (e instanceof HTMLInputElement && e.type === "file")) continue
             const s = getComputedStyle(e)
             const where = `${e.tagName.toLowerCase()} "${e.textContent.trim().slice(0, 25)}"`
             const ratio = parseFloat(s.lineHeight) / parseFloat(s.fontSize)

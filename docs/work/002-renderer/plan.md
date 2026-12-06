@@ -373,7 +373,12 @@ on the moved button (rows keyed by option ID; the first Move up and last Move do
 `src/styles.css`: `@layer theme, base, components, utilities;` Tailwind theme and utilities
 imported with `prefix(sn)`, no preflight, plus a base rule on `[data-songnoi]` (set on the
 `<form>` and the Settings root): `line-height: 1.75` and `font: inherit; line-height: inherit`
-for its controls (browsers do not inherit fonts into controls without preflight). No
+for its controls (browsers do not inherit fonts into controls without preflight). Divergence
+(AC22): the `text-*` theme line heights are set to 1.75 and one unlayered `[data-songnoi],
+[data-songnoi] *:not(select)` rule sets `line-height: 1.75` (it must beat `sn:text-*` and control UA
+defaults); white-space is untouched so textareas keep line breaks. The native select keeps Blink's
+metrics (owner-accepted native select limits), and the AC22 e2e skips selects and hidden elements
+(the hidden `input[type=file]`, `sn:sr-only` text), which show no text to truncate. No
 `truncate`, `line-clamp`, `text-ellipsis` or `whitespace-nowrap` class anywhere; long text uses
 `break-words` (lint: a `no-restricted-syntax` regex on those class names in `src/`). Colours:
 neutral-900 text, neutral-600 secondary, red-700 errors, all ≥ 4.5:1 on white; errors also carry

@@ -2,6 +2,16 @@
 @import "tailwindcss/theme.css" layer(theme) prefix(sn);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(sn);
 
+/* Every text size keeps the 1.75 line height (R16); `sn:text-*` would otherwise set its own. */
+@theme {
+  --text-xs--line-height: 1.75;
+  --text-sm--line-height: 1.75;
+  --text-base--line-height: 1.75;
+  --text-lg--line-height: 1.75;
+  --text-xl--line-height: 1.75;
+  --text-2xl--line-height: 1.75;
+}
+
 /* No preflight (ADR 0013): the host owns resets. Controls do not inherit fonts without one.
    `font: inherit` resets line-height too, so it is set after it (R16). Text is wrapped by `sn:break-words`,
    never truncated. Colours on white: neutral-900 17.9:1, neutral-600 7.8:1, red-700 6.5:1, red-800 8.3:1 (text >= 4.5:1);
@@ -12,4 +22,12 @@
     font: inherit;
     line-height: 1.75;
   }
+}
+
+/* Unlayered on purpose: it must beat `sn:text-*` line heights and user-agent control defaults (R16).
+   White-space is left alone so textareas keep their line breaks. The native select keeps Blink's
+   own metrics (owner accepted native select limits, plan Nielsen finding (a)). */
+[data-songnoi],
+[data-songnoi] *:not(select) {
+  line-height: 1.75;
 }
