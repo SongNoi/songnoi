@@ -1,0 +1,536 @@
+# 002 — Renderer: implementation plan
+
+Input: [spec.md](spec.md) (20 requirements, 28 ACs, all owner decisions of 2026-12-06 settled),
+[intent.md](intent.md). Roadmap: MVP, ADR 0006 M1. Binding shape: ADR 0007. New ADR draft:
+[ADR 0013](../../adr/0013-renderer-styling-and-package-shape.md) (Proposed). Amended in this step:
+[ADR 0003](../../adr/0003-i18n.md) (renderer-owned texts, takes effect on plan approval).
+
+`@songnoi/schema` is **not touched**. Every change to `@songnoi/renderer` gets a changeset at
+implement time (ADR 0004, R19). No Prisma, no module, no Server Action, no route handler.
+
+## Constitution check
+
+| #   | Principle                      | Result | Why                                                                                                                                                                                                                                           |
+| --- | ------------------------------ | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Schema is the hero (MUST)      | ✅     | The renderer reads `parseFormSchema` output, validates with `validateResponse`, parses Settings configs through `parseFormSchema`, counts with `countGraphemes`. No new types by hand: binding props derive from `FieldConfig`/`FieldAnswer`. |
+| 2   | Dogfood the plugin API (MUST)  | ✅     | Built-ins are `defineFieldUI` results in `src/fields/*.tsx`, registered through `createFieldUIRegistry` like a plugin; lint forbids `src/fields/**` from importing anything but `src/api.ts`, `./shared`, React and `@songnoi/schema` (AC2).  |
+| 3   | Self-host first (MUST)         | ✅     | Prebuilt `dist/styles.css`, no font, no CDN, no telemetry, no `fetch` in the package (lint + AC6, AC27). The dev page uses an in-memory uploader.                                                                                             |
+| 4   | Two separate worlds (MUST)     | ✅     | No auth surface. The dev page holds fixtures only and does not exist in production builds. `Settings` is documented as admin-only for 004 hosts.                                                                                              |
+| 5   | No in-house BI (MUST)          | ✅     | `Chart` is a typed optional slot only; nothing aggregates answers.                                                                                                                                                                            |
+| 7   | Small scope (MUST)             | ✅     | MVP only; no Builder, themes, conditional logic, Chart, calendar pop-up or embed script.                                                                                                                                                      |
+| 9   | Clean architecture (MUST)      | ✅     | No `apps/web/src/modules` code. The dev page lives in `src/app/(respond)/dev/renderer/` and imports only external packages, which the boundaries config allows for `app-respond`.                                                             |
+| 10  | Server Actions (MUST)          | ✅     | No mutation, no route handler; the allow-list is unchanged.                                                                                                                                                                                   |
+| 11  | Test first (MUST)              | ✅     | Every AC maps to a test or check (Proof). Pure logic in Node, components in real Chromium, CSS/axe/keyboard on the dev page.                                                                                                                  |
+| 12  | Type safety (MUST)             | ✅     | `strict`, no `any`; AC1 type tests with `@ts-expect-error`.                                                                                                                                                                                   |
+| 13  | Multilingual (MUST)            | ✅     | Renderer chrome in `src/messages/{en,th}.ts` with typed and tested parity (ADR 0003 as amended); dev page texts in `apps/web/messages` (`dev.*`). Recommend a `/constitution` PATCH for the wording "messages/{en,th}.json" (owner's call).   |
+| 14  | Server Components (SHOULD)     | ⚠️ ok  | Justified below.                                                                                                                                                                                                                              |
+| 15  | Accessible and usable (SHOULD) | ✅     | WCAG 2.1 AA proven by component a11y tests, keyboard-only runs and axe in `en`/`th`; Nielsen pass and its 3 expected findings in Design → UI.                                                                                                 |
+| 16  | Spec-driven (MUST)             | ✅     | Code starts after approval and a clean `/analyze`.                                                                                                                                                                                            |
+| 18  | Artifacts stay true (MUST)     | ✅     | Divergence updates this plan in the same commit.                                                                                                                                                                                              |
+
+6 (JSON Logic) and 8 (response integrity) are not exercised.
+
+**Constitution 14 justification.** Every renderer component holds state or handlers (inputs,
+validation timing, uploads), so the package entry is one client module: tsdown adds a
+`"use client"` banner to `dist/index.js` (ADR 0013 decision 4). This is the lowest boundary a
+bundled library can offer, and it lets a Server Component render `<FormRenderer>` with a Server
+Action as `onSubmit` (005). Message tables, the formatter and the number/date parsers have no
+browser API and are tested in Node. In `apps/web`, the dev page is a Server Component that
+parses the fixture with `parseFormSchema` and passes plain JSON to one client leaf
+(`renderer-demo.tsx`), which owns the registry, the fake uploader and the "last submitted" state
+(functions cannot cross the server/client boundary).
+
+## Design
+
+### Decisions to approve (owner)
+
+1. **Styling (intent open question 1):** prebuilt, `sn`-prefixed Tailwind CSS shipped as
+   `@songnoi/renderer/styles.css`; no preflight; no `@source` scanning by hosts (ADR 0013).
+2. **Primitives:** shadcn new-york look on native elements; no Radix, `clsx`, `cva` or lucide
+   (ADR 0013). Brief §3 "shadcn/ui" is met as a design language, not as copied components.
+3. **`@songnoi/schema` as a peer dependency** of the renderer (ADR 0013 decision 5).
+4. **Date-time output:** the viewer's wall time is turned into an instant by the platform's
+   local-time rules and sent as `toISOString()` (`…Z`), which is the viewer's offset applied
+   (see Date). The core then normalises it (identity).
+5. **Dev page route:** `/dev/renderer?locale=en|th`, compiled only by `next dev` (see Dev page).
+6. **Constitution 13 PATCH** to reword the message-file sentence (optional).
+
+### Data flow
+
+```
+host ── parseFormSchema(raw, createFieldRegistry(defs)) ──▶ FormSchema (JSON)
+host ── createFieldUIRegistry([...builtInFieldUIs, plugin]) ─▶ ui registry (+ .fields: FieldRegistry)
+<FormRenderer schema registry locale messages onSubmit upload>
+  per field: binding.Render ── onChange(value | undefined, inputError?) ──▶ values[fieldId] = {type, value, inputError}
+  answers = schema.fields.filter(answered).map(fieldId → value)          (R5: only schema fields)
+  validateResponse(schema, answers, registry.fields) ─▶ issues per field (+ inputErrors override)
+  shown errors per R7 ─▶ field error text + error summary (on submit)
+  ok on submit ─▶ onSubmit(result.answers)  (busy while its promise is pending)
+<FieldSettings binding config onChange locale messages>
+  binding.Settings ── onChange(candidate) ─▶ parseFormSchema(one-field wrapper) ─▶ ok: host onChange(parsed config)
+                                                                              └▶ issues: back to Settings
+```
+
+### Package layout (`packages/renderer`)
+
+```
+src/index.ts                 entry: export * from "./api" and "./fields/index"
+src/api.ts                   public API without built-ins; the only src module fields/** may import
+src/core/define-field-ui.ts  defineFieldUI, RenderProps, SettingsProps, ChartProps, FieldUIBinding
+src/core/registry.ts         createFieldUIRegistry
+src/core/texts.ts            Locale, MessageKey, Translator, createTranslator (format + plural)
+src/core/form-renderer.tsx   <FormRenderer>, error summary, unsupported notice, FieldBoundary
+src/core/field-settings.tsx  <FieldSettings>, parseConfig (one-field parseFormSchema)
+src/messages/en.ts, th.ts    shipped texts (th: Record<MessageKey, string>)
+src/fields/<type>.tsx        9 bindings (ADR 0007 layout); index.ts → builtInFieldUIs
+src/fields/shared/           controls.tsx (class recipes, Icon), options.tsx (choice/dropdown/
+                             checkbox parts), text.tsx (text/textarea), number-input.ts,
+                             date-input.ts, numeric-setting.tsx (Settings number control)
+src/styles.css               Tailwind entry: theme + utilities, prefix(sn), base rules for the root
+```
+
+Public runtime exports (pinned by `test/node/public-api.test.ts`, like 001's): `defineFieldUI`,
+`createFieldUIRegistry`, `FormRenderer`, `FieldSettings`, `builtInFieldUIs` and the nine named
+bindings `textFieldUI` … `fileFieldUI`. Public types: `FieldUIBinding`, `FieldUIRegistry`,
+`RenderProps`, `SettingsProps`, `ChartProps`, `FormRendererProps`, `FieldSettingsProps`,
+`Locale`, `MessageKey`, `RendererMessages`, `MessageOverrides`, `Translator`, `Upload`,
+`InputErrorKey`. `VERSION` (placeholder) is removed. Exports map gains `"./styles.css"`.
+
+### Binding and registry (R1, R2, R20; ADR 0007)
+
+```ts
+type Locale = "en" | "th"
+type Upload = (file: File, fieldId: string) => Promise<string>
+type InputErrorKey = "invalid" | "invalid_date" | "be_year" | "upload_pending"
+
+interface RenderProps<C, A> {
+  fieldId: string
+  config: C
+  value: A | undefined
+  onChange(value: A | undefined, inputError?: InputErrorKey): void
+  onBlur(): void
+  locale: Locale // chrome language
+  language: string // form language (meta.language): drives the date era
+  t: Translator
+  invalid: boolean
+  required: boolean
+  ids: { input: string; label: string; describedBy: string | undefined }
+  upload: Upload | undefined
+}
+interface SettingsProps<C> {
+  config: C
+  onChange(config: C): void
+  locale: Locale
+  t: Translator
+  issues: readonly Issue[] // config issues, paths relative to the config
+}
+interface ChartProps<C> {
+  config: C
+  locale: Locale
+} // 008 extends it
+```
+
+- `defineFieldUI(field, { Render, Settings, Chart? })` is generic over `D extends
+FieldDefinition`; parts are typed `ComponentType<RenderProps<FieldConfig<D>, FieldAnswer<D>>>`
+  etc. as **properties** (strict variance), so a part expecting another config or answer fails to
+  compile (AC1). It returns a frozen `{ field, Render, Settings, Chart? }`. The stored
+  `FieldUIBinding` type uses method signatures (as `FieldDefinition` does) so typed bindings
+  widen into a list without casts.
+- `createFieldUIRegistry(bindings)` builds `fields = createFieldRegistry(bindings.map(b =>
+b.field))` first. A repeated `type` therefore throws the schema's public `FieldDefinitionError`
+  with `duplicate_field_type {type}`: the type is in `issues[].params`, the message is only the
+  codes, never display text (AC3; 001 contract). It returns `{ get(type), types, fields }`, frozen.
+  Validation in `<FormRenderer>` uses `registry.fields`, so no second registry can drift (R2).
+- `inputError` is how a part reports input that cannot become an answer: `invalid` (number),
+  `invalid_date`, `be_year` (BE-year message) and `upload_pending`. `invalid`/`invalid_date` map to
+  the issue texts; the other two to `input.be_year` / `input.upload_pending` keys.
+
+### `<FormRenderer>` (R3–R8, R20)
+
+Props: `schema`, `registry`, `locale = "en"`, `messages?`, `onSubmit(answers): void |
+Promise<unknown>`, `upload?`. Markup: `<form noValidate lang={locale} aria-busy>` with the title
+as `<h2>` (the host owns `<h1>`), the description in a `whitespace-pre-line` paragraph, the
+fields, then the submit button. Title, description, labels, help and option text are React text
+children only; there is no `dangerouslySetInnerHTML` anywhere (lint rule
+`react/no-danger`-equivalent: a `no-restricted-syntax` selector on the prop) (R4, AC5). Content
+elements carry `lang={schema.meta.language}` (WCAG 3.1.2).
+
+Per field (React `key = fieldId + ":" + type`, so live preview keeps state of unchanged fields
+and resets a changed type, R20):
+
+- Label: `<div id=label>` with the label text and a visible required text
+  (`(required)` / `(จำเป็น)`), not colour alone; a click focuses the field's first control
+  (mouse convenience; keyboard users tab). It is not a `<label>`, because `<label for>` on a radio
+  would select it; every part names its control or group with `aria-labelledby={ids.label}`.
+- Help `<p id=help>` only when present; error `<p id=error>` inside an always-present
+  `aria-live="polite"` container. `ids.describedBy` lists only ids that have content (edge case
+  "no empty element tied").
+- Focus-out of the whole field wrapper (`relatedTarget` outside) counts as blur; `onBlur` is also
+  passed to `Render` (R1).
+- Missing binding (R3): the notice "This question type can't be shown here" with the label, in a
+  focusable (`tabIndex=-1`) box; `console.warn` naming the type when
+  `process.env.NODE_ENV !== "production"` (React's own convention, replaced by every bundler).
+  `validateResponse` already reports `unknown_field_type` for it, so submit is blocked and the
+  summary links to the notice.
+- `FieldBoundary` (the one class component; React has no hook boundary) catches a throwing
+  `Render`, shows the same notice and records the field as failed; a failed field gets a
+  synthetic error (`unsupported` text) so submit stays blocked even when optional.
+
+State: `values: Record<fieldId, { type, value, inputError? }>`, `dirty` and `shown` sets,
+`summary` (issues of the last submit), `busy`. A stored entry counts only when the schema still has
+that `fieldId` with the same `type`; the answer set is built only from schema fields and skips
+`undefined`, so stale or removed fields never reach `validateResponse` (no `unknown_field`, AC28).
+`validateResponse` runs in a `useMemo` over values (forms are small; one call serves field and
+form views).
+
+Error timing (R7): `onChange` marks dirty; focus-out of a dirty field adds it to `shown`; shown
+errors are live from then on; untouched fields show nothing on blur. Submit: shows every error;
+if any, sets `summary` and focuses the summary (`tabIndex=-1`, heading "There are N problems"
+with plural, one link per invalid field in field order "label: first message"). A link's click
+focuses the field's first focusable control (or the notice). Set-level issues (`answerSet`) are
+listed in the summary without a link. A valid submit clears `summary`, calls `onSubmit` exactly
+once with `result.answers`; a returned promise sets `busy` (`aria-busy`, button text
+"Submitting…", `aria-disabled`, further submits ignored) until it settles; a rejection only ends
+`busy`, values stay (R8, AC10). The package has no `fetch` (lint bans the globals in `src/`).
+
+### Texts (R6, R15; ADR 0003 as amended)
+
+- `src/messages/en.ts` is `as const satisfies Record<string, string>`; `MessageKey = keyof typeof
+en`; `th.ts` is typed `Record<MessageKey, string>` (compile-time parity) and the parity test
+  re-checks identical keys and no empty text (AC21). Flat dotted keys: `form.*` (submit,
+  submitting, required, summary title), `issue.<code>` for all 29 catalogue codes, `input.*`
+  (`be_year`, `upload_pending`, `unsupported`), `field.*` (counter, hints, date part labels, rating
+  names, clear, file states), `settings.*` (every Settings label). Answer codes are phrased for
+  respondents; config-only codes (`invalid_range`, `duplicate_option_id`, `reserved_id`,
+  `unknown_property`) for admins; registry, version and definition codes get a generic "Something
+  is wrong with this form" text (R6). Roughly 95 keys.
+- `MessageOverrides = Partial<Record<Locale, Partial<Record<MessageKey, string>>>>`. Unknown keys
+  and the other locale's keys are simply never read (edge case).
+- `createTranslator(locale, overrides)` (internal; parts receive the result as `t`):
+  `t.text(key, params?)` and `t.issue(issue)` (`issue.<code>` with `issue.params`). Format is
+  `{name}` substitution plus one ICU-style construct, `{n, plural, one {…} other {…}}` with `#`,
+  chosen by `new Intl.PluralRules(locale)` — about 15 lines, no dependency. Thai texts simply do
+  not use the plural construct. Numbers are formatted with
+  `new Intl.NumberFormat(locale, { numberingSystem: "latn" })`, so params are ASCII digits in both
+  locales. Lint applies 001's "Intl needs an explicit locale" selectors to `packages/renderer/src`.
+
+### Field parts (R9–R13)
+
+All parts use the class recipes in `fields/shared/controls.tsx` (input, textarea, select, button,
+choice row, focus ring `sn:focus-visible:outline-2 sn:outline-offset-2`), `aria-invalid={invalid}`,
+`aria-required` where the role allows, and `aria-describedby={ids.describedBy + own hint ids}`.
+
+- **text / textarea** (`shared/text.tsx`): `<input>` / `<textarea>` with `id={ids.input}`; emits
+  the raw string, `""` → `undefined`. With `maxLength`, a counter `<p>` "count / max" (counted
+  with `countGraphemes(value.trim())`, tied via describedby) and a visually hidden polite region
+  that speaks only when the over/under state flips. No `maxLength` attribute: input is never cut.
+- **number** (`shared/number-input.ts`, pure): trim; map `๐–๙` to `0–9`; accept
+  `^[+-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$`; drop commas; `Number()`; non-finite → invalid.
+  Empty → `undefined`; anything else → `inputError "invalid"`. `.5` and `5.` are refused
+  (integer part and fraction digits required). `inputMode="decimal"`, local draft text in the part.
+- **rating**: `role="radiogroup"` with `max` native radios (visually hidden), each labelled
+  `t.text("field.rating.choice", { value, max })` ("3 of 5"); icons are inline SVG star/heart,
+  filled up to the value (shape, not only colour). Native radios give arrow keys. Optional fields
+  get a "Clear rating" button.
+- **choice / dropdown / checkbox** (`shared/options.tsx`): `choice` radios and `checkbox`
+  checkboxes in a `radiogroup` / `group` named by the label; `dropdown` a native `<select>` with
+  an empty "Select…" option. "Other" is the last entry (`id "other"`, label `otherLabel`);
+  selecting it reveals an `<input>` labelled `otherLabel` and described by the field error.
+  Deselecting drops `other` from the value. Value `{ optionIds, other? }`; no selection →
+  `undefined`. An optional `choice` gets a "Clear selection" button (Nielsen 3). Checkbox limits
+  hint ("Select 2 to 4") tied to the group.
+- **date** (`shared/date-input.ts` pure + `fields/date.tsx`): see next section.
+- **file**: see below.
+
+### Date entry (R12, R17; owner decision 3B)
+
+Structure: a `role="group"` named by the field label and described by the format hint (and the
+error). Inside, three labelled text inputs in D / M / Y order for every language (AC15 uses it
+for both): visible small labels "Day", "Month", "Year (BE)" / "Year", `inputMode="numeric"`,
+`autoComplete="off"`, each `aria-labelledby="{field label} {part label}"` and
+`aria-describedby` = hint (+ error). `id={ids.input}` is on Day, so summary links land there.
+With `includeTime`, a second row "Time (24-hour)" with Hour and Minute inputs, built the same way.
+Hint texts: `field.date.hint_be` "Day / month / Buddhist Era year, e.g. 4 11 2569",
+`field.date.hint` "Day / month / year, e.g. 4 11 2026", plus `field.time.hint`.
+
+Keyboard: plain Tab / Shift+Tab between parts; no auto-advance and no key interception (auto-
+advance breaks correction and screen-reader reading, WCAG 3.2.2). No calendar pop-up (MVP).
+
+Conversion (`date-input.ts`, pure, tested in Node except the local-zone step):
+
+1. Map Thai digits; all parts empty → `undefined` (unanswered).
+2. Any part empty or non-digit → `inputError "invalid_date"`.
+3. Era: BE when the primary subtag of `language` is `th` (`language.split("-")[0] === "th"`). In
+   a BE form a year `< 2400` → `inputError "be_year"`; nothing stored. Otherwise year − 543.
+4. Date only: `YYYY-MM-DD` with the year padded to 4 digits; the core decides `invalid_date`
+   (31/02, year 0 or > 9999 produce strings the core refuses).
+5. `includeTime`: hour 0–23 and minute 0–59, else `invalid_date`. Build a local `Date`
+   (`new Date(0)`, `setFullYear(y, m-1, d)`, `setHours(h, min, 0, 0)`); if `getFullYear/Month/
+Date` differ from the input, `invalid_date` (impossible date). Send `toISOString()`. A wall
+   time inside a daylight-saving gap resolves as the platform resolves it, with no error (spec
+   edge case). Years 1–9999 survive `setFullYear` (no 0–99 shift).
+
+Errors are announced by the field's live container and tied through `aria-describedby`; the
+`be_year` text follows `locale` (spec i18n edge case). Proof: AC15 unit and component tests,
+AC16 keyboard-only component test in `en` and `th` plus axe on the dev page scoped to the date
+fields in both locales, AC24 page-wide. Residual risk (Flag 5): real screen readers are a manual
+release check for `v0.1.0-alpha.1`.
+
+### File (R13; ADR 0011 still Proposed)
+
+- Without `upload`: the "Uploads are unavailable here" notice; no picker; `required` blocks
+  submit through `validateResponse`, optional omits the key (AC18).
+- With `upload`: a visually hidden `<input type="file" tabIndex={-1} aria-hidden>` (`multiple`
+  when `maxFiles > 1`, `accept` from `allowedTypes`) behind a visible `<button id={ids.input}>`
+  "Choose file(s)" in the renderer's language (the native control's text follows the browser
+  language, which would break R15). The button is labelled by field label + its text.
+- Pick: refuse, before `upload`, files beyond `maxFiles − kept`, over `maxSize`, or whose
+  `file.type` matches no `allowedTypes` entry (exact, case-insensitive, or `type/*` prefix;
+  empty type fails a restricted field). Refusals are listed by file name and reason in a
+  `role="status"` region, cleared on the next pick. Accepted files upload in parallel; the list
+  keeps pick order: `{ key, name, status: uploading | done | failed, id? }`. A rejection or an
+  empty ID → `failed` ("Upload failed, choose the file again"). Each row has "Remove {name}".
+- Value: IDs of `done` rows in list order; none → `undefined`. While any row is uploading the part
+  reports `inputError "upload_pending"`, so submit is refused with that message at the field.
+  Removing only drops the ID (no delete call). File names wrap (`break-words`).
+
+### Settings panels (R14, US4)
+
+`<FieldSettings binding config onChange locale messages?>` holds a draft (the last candidate),
+renders `binding.Settings` with `config={draft}`, `t`, and `issues`. On each candidate it calls
+`parseConfig(field, candidate)` = `parseFormSchema({ schemaVersion: 1, meta: { title: "x",
+language: "en" }, fields: [{ fieldId: "x", type, label: "x", config: candidate }] },
+createFieldRegistry([field]))`. Ok → host `onChange(schema.fields[0].config)` (the core's parse
+output with defaults, so AC19 holds by construction); not ok → issues whose path starts
+`["fields", 0, "config"]`, prefix stripped, passed down; nothing emitted. This uses only public
+schema API, so plugin Settings get the same behaviour through `<FieldSettings>`.
+_Note:_ a public `parseFieldConfig` in `@songnoi/schema` would be cleaner; it is a possible
+later schema item, not needed here.
+
+Panels show each issue at the control its first path segment names (option rows by index), via
+`t.issue`. Numeric controls use `numeric-setting.tsx` (the number parser; unparsable text shows
+`issue.invalid` locally and emits nothing). Option panels: one row per option (label input,
+"Move up", "Move down", "Remove" buttons named with the option label), "Add option" appends
+`{ id: generateId(), label: "" }` (blank → `required` at that row until typed). Moves keep focus
+on the moved button (rows keyed by option ID); removal moves focus to the next row's label or
+"Add option". Existing IDs are never rewritten. File panel: `maxSize` entered in MB,
+`Math.round(mb * 1_000_000)` bytes out (avoids `2.3 * 1e6` float noise), shown as `bytes / 1e6`;
+`allowedTypes` as a comma-separated text input, split and trimmed, empty → key omitted.
+
+| Type             | Controls                                          |
+| ---------------- | ------------------------------------------------- |
+| text, textarea   | minLength, maxLength                              |
+| number           | min, max, integer (checkbox)                      |
+| rating           | max (2–10 numeric), icon (radio: star / heart)    |
+| choice, dropdown | options editor, allowOther (checkbox), otherLabel |
+| checkbox         | the above + minSelections, maxSelections          |
+| date             | includeTime (checkbox)                            |
+| file             | maxFiles, maxSize (MB), allowedTypes              |
+
+### Styling and Thai typography (R16, R19; ADR 0013)
+
+`src/styles.css`: `@layer theme, base, components, utilities;` Tailwind theme and utilities
+imported with `prefix(sn)`, no preflight, plus a base rule on `[data-songnoi]` (set on the
+`<form>` and the Settings root): `line-height: 1.75` and `font: inherit; line-height: inherit`
+for its controls (browsers do not inherit fonts into controls without preflight). No
+`truncate`, `line-clamp`, `text-ellipsis` or `whitespace-nowrap` class anywhere; long text uses
+`break-words` (lint: a `no-restricted-syntax` regex on those class names in `src/`). Colours:
+neutral-900 text, neutral-600 secondary, red-700 errors, all ≥ 4.5:1 on white; errors also carry
+an icon-free text prefix, never colour alone. Build: `tsdown && tailwindcss -i src/styles.css -o
+dist/styles.css --minify`.
+
+### Dev page (R18, US6)
+
+- `apps/web/src/app/(respond)/dev/renderer/page.dev.tsx` — Server Component. `next.config.ts`
+  becomes a phase function: `pageExtensions` gets `"dev.tsx"` first only when `phase ===
+PHASE_DEVELOPMENT_SERVER`. `next build` never compiles the page, so production answers 404
+  with no runtime guard to forget (and no `process.env` read in app code). The (respond) root
+  layout is used because it reads no cookie and has a fixed `<html lang>`.
+- It reads `searchParams.locale` (`th` or default `en`), parses the matching fixture
+  (`fixtures.ts`: every built-in, configs with counters, "Other", checkbox limits,
+  `includeTime`, `maxFiles: 3`; `meta.language` `en` or `th`) with
+  `parseFormSchema(…, createFieldRegistry(builtInFields))` and renders `<RendererDemo
+schema locale>`.
+- `renderer-demo.tsx` (`"use client"`): imports `@songnoi/renderer/styles.css`, builds the UI
+  registry from `builtInFieldUIs`, renders `<FormRenderer>` with the fake uploader (300 ms delay,
+  returns `generateId()`, rejects for names starting `fail`), the last submitted answers in a
+  `<pre>` inside an `aria-live` region, and one `<FieldSettings>` per built-in (default configs)
+  with its last emitted config.
+- Headings ("Renderer dev page", "Form", "Settings", "Last submitted answers") come from
+  `apps/web/messages/{en,th}.json` under `dev.*` (ADR 0003 as amended).
+
+### Tests and tools
+
+- **Node** (`vitest.config.ts`, `test/node/**/*.test.ts`): messages parity, formatter, number and
+  date parsing, public-API pin, dist checks (ESM only, `"use client"` first line, `styles.css`
+  present without preflight, no `http(s)` URL outside an allow-list).
+- **Chromium** (`vitest.browser.config.ts`, `test/browser/**/*.test.tsx`), the 001 setup: Vitest
+  browser mode with `@vitest/browser-playwright`, `contextOptions: { timezoneId: "Asia/Bangkok",
+locale: "de-DE" }` (the locale is a tripwire: neither `en` nor `th`). Rendering with
+  `react-dom/client` `createRoot` in a 10-line helper (no `vitest-browser-react`), interaction
+  with `userEvent` (real CDP keyboard), assertions with Vitest browser's built-in
+  `toHaveAccessibleName`, `toHaveAccessibleDescription`, `toBeInvalid`, `toBeRequired`. A real DOM
+  matters: accessible names, focus and `Intl.Segmenter` (ADR 0012 decision 3); jsdom is rejected.
+- **Types** (`test/types/define-field-ui.test-d.ts`, run by `pnpm typecheck`):
+  `@ts-expect-error` on mismatched `Render` / `Settings`; matching bindings with and without
+  `Chart` compile; `expectTypeOf` on `RenderProps` of `ratingFieldUI` (AC1).
+- **E2E** (`apps/web`): `playwright.config.ts` gains a second project `dev` with its own
+  `webServer` entry (`next dev --port 3101`, same env, 120 s timeout) and `testMatch`
+  `renderer-dev-page.spec.ts`; the existing `chromium` project ignores that spec and gains the 404
+  check. Axe with `@axe-core/playwright` (tags `wcag2a, wcag2aa, wcag21a, wcag21aa`).
+- **New dev dependencies only:** renderer — `react-dom`, `@vitest/browser-playwright`,
+  `playwright` (versions as in `packages/schema`), `tailwindcss`, `@tailwindcss/cli` (4.3.4, as
+  in `apps/web`); web — `@axe-core/playwright`. No new runtime dependency. `@songnoi/schema` moves
+  to `peerDependencies` (+ `workspace:*` dev dependency).
+
+### UI review: Nielsen's 10 heuristics
+
+| #   | Heuristic                | How the design meets it / expected violation → fix                                                                    |
+| --- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| 1   | Visibility of status     | Counter, upload row states, busy submit, last-submit summary.                                                         |
+| 2   | Match the real world     | BE years in Thai forms, Thai digits and comma grouping accepted, MB in Settings, "3 of 5" names.                      |
+| 3   | User control and freedom | Deselect "Other", clear rating, **clear an optional `choice`** (native radios cannot be unset → button), remove file. |
+| 4   | Consistency              | One error pattern for every field; D/M/Y in both languages; one control style.                                        |
+| 5   | Error prevention         | Format and limit hints, `accept` on the picker, refusals before upload, no auto-advance, no silent cut.               |
+| 6   | Recognition over recall  | Visible part labels and a persistent hint in the date entry; limits shown up front.                                   |
+| 7   | Flexibility              | Full keyboard; Thai or ASCII digits; label click focuses the first control.                                           |
+| 8   | Minimalist design        | Hints and counters only when a limit exists; no empty help/error elements.                                            |
+| 9   | Recover from errors      | Summary with links, specific messages, BE example "2569", failed upload tells how to retry.                           |
+| 10  | Help                     | Admin help text under the label; format hints.                                                                        |
+
+Expected findings: (a) **native `<select>` clips a very long selected option** on narrow screens
+(R16 tension) → keep native for accessibility; option list is the platform's; if the owner
+objects, long-option forms should use `choice`; (b) **file refusals are transient** (cleared on
+next pick) → acceptable, the picked list stays; (c) **two-digit years in Gregorian forms** (`26`
+→ year 0026) are valid by spec → the hint shows a 4-digit example.
+
+## Files to touch
+
+**packages/renderer**
+
+- `package.json` — peers (`react`, `@songnoi/schema`), dev deps, `build` (tsdown + Tailwind CLI),
+  `test:browser`, exports `./styles.css`.
+- `tsdown.config.ts` — `"use client"` output banner.
+- `vitest.config.ts` — Node project `test/node/**`; `vitest.browser.config.ts` — Chromium project.
+- `turbo.json` — `test:browser` depends on `^build`.
+- `src/index.ts`, `src/api.ts` — entry and public API.
+- `src/core/{define-field-ui,registry,texts}.ts`, `src/core/{form-renderer,field-settings}.tsx`.
+- `src/messages/{en,th}.ts` — shipped texts.
+- `src/fields/{text,textarea,number,rating,choice,dropdown,checkbox,date,file}.tsx`,
+  `src/fields/index.ts`, `src/fields/shared/{controls,options,text,numeric-setting}.tsx`,
+  `src/fields/shared/{number-input,date-input}.ts`.
+- `src/styles.css` — Tailwind entry.
+- `test/node/{dist,public-api,messages,format,number-input,date-input}.test.ts` (`dist.test.ts`
+  moves here and drops `VERSION`).
+- `test/browser/{render-helper.tsx,form-renderer,plugin-field,text,number-rating,options,date,
+file,settings,a11y}.test.tsx` (helper not a test).
+- `test/types/define-field-ui.test-d.ts`; `test/fixtures/{plugin-field.tsx,schemas.ts}`.
+
+**Repo**
+
+- `eslint.config.mjs` — renderer rules: `src/fields/**` imports only `../api`, `./shared/*`,
+  React, `@songnoi/schema` (AC2); no `@songnoi/web` / `apps/web` imports (AC26); no `fetch`,
+  `XMLHttpRequest`, `WebSocket` globals and no `dangerouslySetInnerHTML` in `src/`; explicit-locale
+  `Intl` selectors; banned truncation class names.
+- `.changeset/<name>.md` — `@songnoi/renderer` minor (added with the first code commit, extended
+  as needed).
+- `pnpm-lock.yaml` — new dev dependencies.
+
+**apps/web**
+
+- `next.config.ts` — phase function, dev-only `pageExtensions`.
+- `src/app/(respond)/dev/renderer/{page.dev.tsx,renderer-demo.tsx,fixtures.ts}` — dev page.
+- `messages/{en,th}.json` — `dev.*` keys.
+- `playwright.config.ts` — `dev` project + second web server.
+- `e2e/renderer-dev-page.spec.ts` — AC22, AC24, AC25, AC27, AC16 axe part.
+- `e2e/smoke.spec.ts` — `/dev/renderer` answers 404 in the production build.
+- `package.json` — `@axe-core/playwright`.
+
+**Docs (this step)**
+
+- `docs/adr/0003-i18n.md` — amended (renderer-owned texts, `dev.*`).
+- `docs/adr/0013-renderer-styling-and-package-shape.md` — new, Proposed.
+
+## Order
+
+Each step is a commit (or two) with its tests first; every commit touching the renderer carries
+the changeset. Estimate: **~34 tasks**, inside ADR 0006's 40.
+
+1. **Package shape** (3 tasks): deps, configs, tsdown banner, Tailwind build, exports, dist test
+   moved and extended, lint rules, changeset. `pnpm build && pnpm test` green with the placeholder
+   replaced by an empty `api.ts`.
+2. **Texts** (2): `en`/`th` tables (issue codes first), `createTranslator`; parity and format
+   tests (AC7, AC21 parity part).
+3. **Binding and registry** (3): `defineFieldUI`, types, `createFieldUIRegistry`; type tests
+   (AC1), duplicate test (AC3), public-API pin (grows with each step).
+4. **`<FormRenderer>` core** (6): structure and plain text (AC5); answer building and submit
+   contract with a fixture text-like plugin (AC6, AC2 render/submit part); timing (AC8); summary
+   (AC9); busy (AC10); unsupported + boundary (AC4); schema change (AC28); `locale` chrome (AC21).
+5. **text / textarea** (2): AC11.
+6. **number + rating** (3): AC12, AC13.
+7. **Option fields** (3): shared options part, three bindings, "Other", clear: AC14.
+8. **Date** (3): `date-input.ts` units, the part, keyboard test (AC15, AC16 component part).
+9. **File** (3): AC17, AC18.
+10. **Settings** (4): `<FieldSettings>` + `parseConfig`, numeric control, nine panels, option
+    editor (AC19, AC20).
+11. **Component a11y sweep** (1): AC23 for every part and panel.
+12. **Dev page and e2e** (3): next config, page + demo + fixtures + `dev.*` keys, Playwright `dev`
+    project, axe/keyboard/focus/line-height/no-truncation/same-origin/404 (AC16 axe, AC22, AC24,
+    AC25, AC27).
+
+**Slice fallback (spec Flag 6, unchanged):** if `/tasks` exceeds 40, **002a** = steps 1–6, the
+Settings of text, textarea, number and rating, and steps 11–12 for those types (R1–R10,
+R15–R20); **002b** = steps 7–9 with their Settings, a11y and dev-page coverage (R11–R14).
+
+## Risks
+
+| Risk                                                                             | Detection / limit                                                                                                                                        |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Custom date entry is less accessible than a native picker (Flag 5)               | AC16 keyboard-only + describedby + live error tests in `en`/`th`; axe on the date fields; manual NVDA/VoiceOver/TalkBack pass before `v0.1.0-alpha.1`.   |
+| Many live regions announce at once after a failed submit                         | Focus goes to the summary; noted for the manual screen-reader pass; fix by suppressing field announcements on submit if testers report noise.            |
+| `"use client"` banner dropped by the bundler                                     | Dist test asserts the first line of `dist/index.js`.                                                                                                     |
+| Prefixed Tailwind build differs from expectations (layers, prefix on theme vars) | Dist test: no preflight selector; AC22 and axe contrast on the dev page run against the real `styles.css`.                                               |
+| `next dev` and the standalone build share `.next`                                | Next 16 writes dev output to `.next/dev`; the e2e `dev` project starts after `pnpm build` copies standalone. If flaky, run the `dev` project separately. |
+| `next dev` first compile is slow in CI                                           | 120 s server timeout, `dev` project tests share one page load per locale.                                                                                |
+| Native `<select>` clips long selected text (R16)                                 | Nielsen finding (a); owner decides.                                                                                                                      |
+| Local-time behaviour differs across browsers for DST gaps                        | Spec accepts platform resolution; tests pin `Asia/Bangkok` (no DST).                                                                                     |
+| Firefox/Safari not proven (as 001)                                               | Residual risk; manual release check.                                                                                                                     |
+| Plugin `Render` with portals reports blur wrongly                                | `onBlur` prop lets it report explicitly; documented on `RenderProps`.                                                                                    |
+| A schema contract bug appears                                                    | Stop; open a bug item with a failing test (ADR 0006). `git diff` check keeps `packages/schema` unchanged.                                                |
+
+## Proof
+
+| AC   | Proof                                                                                                                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC1  | `test/types/define-field-ui.test-d.ts` (`pnpm typecheck`)                                                                                                                                         |
+| AC2  | `test/browser/plugin-field.test.tsx` (fixture field via `defineField` + `defineFieldUI`, registered next to built-ins, renders, validates, submits); eslint rule on `src/fields/**` (`pnpm lint`) |
+| AC3  | `test/node/public-api.test.ts` registry case (throws `FieldDefinitionError`, `duplicate_field_type {type}`, message has no display text)                                                          |
+| AC4  | `test/browser/form-renderer.test.tsx` "unsupported" + "throwing Render" (notice with label, `console.warn` spy, submit blocked, summary link focuses notice)                                      |
+| AC5  | `form-renderer.test.tsx` "structure" (order, line breaks, required text; injection string renders literally, no `b`/`img` element)                                                                |
+| AC6  | `form-renderer.test.tsx` "submit contract" (output equals `validateResponse`; invalid never calls; `fetch` / `XMLHttpRequest.prototype.open` spies untouched); lint bans the globals              |
+| AC7  | `test/node/messages.test.ts` (every `issueSchema` option code, sample params, no `{`, `}` or `#` left, en and th)                                                                                 |
+| AC8  | `form-renderer.test.tsx` "error timing"                                                                                                                                                           |
+| AC9  | `form-renderer.test.tsx` "error summary"                                                                                                                                                          |
+| AC10 | `form-renderer.test.tsx` "busy submit" (pending promise, second submit, rejection keeps values)                                                                                                   |
+| AC11 | `test/browser/text.test.tsx`                                                                                                                                                                      |
+| AC12 | `test/node/number-input.test.ts` (conversions) + `test/browser/number-rating.test.tsx` (omitted when empty, `not_integer`, `invalid` shown)                                                       |
+| AC13 | `number-rating.test.tsx` rating cases                                                                                                                                                             |
+| AC14 | `test/browser/options.test.tsx`                                                                                                                                                                   |
+| AC15 | `test/node/date-input.test.ts` (BE/Gregorian, Thai digits, `be_year`, range) + `test/browser/date.test.tsx` (submits; `includeTime` in `Asia/Bangkok` → `2026-11-04T10:30:00.000Z`)               |
+| AC16 | `date.test.tsx` keyboard-only entry in `en` and `th`, hint in accessible description, error announced and tied; `e2e/renderer-dev-page.spec.ts` axe scoped to the date fields in `en` and `th`    |
+| AC17 | `test/browser/file.test.tsx` (fake `upload`, order, remove, refusals before upload, rejection, pending blocks submit)                                                                             |
+| AC18 | `file.test.tsx` "no upload"                                                                                                                                                                       |
+| AC19 | `test/browser/settings.test.tsx` (controls per type = config keys; every emitted config equals its core parse; `invalid_range` shown, nothing emitted; 2 MB → 2000000)                            |
+| AC20 | `settings.test.tsx` option editor (new ID passes `idSchema`, unique; rename/keyboard reorder/remove keep other IDs)                                                                               |
+| AC21 | `messages.test.ts` (parity, no empty text, override replaces exactly one key, other-locale/unknown keys ignored) + `form-renderer.test.tsx` `locale="th"` chrome                                  |
+| AC22 | `renderer-dev-page.spec.ts` "typography" (computed line-height = 1.75 × font-size for every text element under `[data-songnoi]`; no `text-overflow: ellipsis` / `nowrap`; long Thai label wraps)  |
+| AC23 | `test/browser/a11y.test.tsx` (each part and panel: accessible name, description, invalid and required states)                                                                                     |
+| AC24 | `renderer-dev-page.spec.ts` "axe" (en, th; form and Settings), "keyboard-only fill and submit", "focus indicator" (outline or box-shadow on every focused control)                                |
+| AC25 | `renderer-dev-page.spec.ts` "renders all fields and panels, fake uploader, answers shown"; `e2e/smoke.spec.ts` "dev page is 404 in production"                                                    |
+| AC26 | `test/node/dist.test.ts` (ESM only, React peer); eslint `apps/web` import ban (`pnpm lint`); `git diff --quiet origin/main...HEAD -- packages/schema` (converge/review); CI `changeset status`    |
+| AC27 | `renderer-dev-page.spec.ts` same-origin request tracker (reused from `smoke.spec.ts`); `dist.test.ts` URL scan of `dist/*.js` and `dist/styles.css` (allow-list: none expected)                   |
+| AC28 | `form-renderer.test.tsx` "schema change keeps unchanged answers"                                                                                                                                  |
+
+## Complexity tracking
+
+No principle is bent. Constitution 14 (SHOULD) is justified in the Constitution check.
