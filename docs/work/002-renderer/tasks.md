@@ -33,7 +33,7 @@ Conventions for every task:
 ## Phase 2 — Foundational
 
 - [ ] T006 Write the text tests: `en` and `th` have identical keys (including `input.be_year`) and no empty text; every code of `issueSchema` maps to a non-empty message in both locales with sample params filled and no `{`, `}` or `#` left (proves AC: AC7); a host override replaces exactly one key, and unknown or other-locale keys are ignored (proves AC: AC21, parity and override part); the formatter covers `{name}`, plural with `#`, ASCII digits in both locales, and `t.issue(issue)` — `packages/renderer/test/node/messages.test.ts`, `packages/renderer/test/node/format.test.ts`
-- [ ] T007 Implement `Locale`, `MessageKey`, `MessageOverrides`, `Translator`, `createTranslator` (substitution, one plural construct, `Intl.NumberFormat` with `numberingSystem: "latn"`), and the `en` and `th` tables (about 95 keys: `form.*`, `issue.*` for all codes, `input.*`, `field.*`, `settings.*`; `th` typed `Record<MessageKey, string>`) (R6, R15) — `packages/renderer/src/core/texts.ts`, `packages/renderer/src/messages/en.ts`, `packages/renderer/src/messages/th.ts`
+- [ ] T007 Implement `Locale`, `MessageKey`, `RendererMessages`, `MessageOverrides`, `Translator`, `createTranslator` (substitution, one plural construct, `Intl.NumberFormat` with `numberingSystem: "latn"`), and the `en` and `th` tables (about 95 keys: `form.*`, `issue.*` for all codes, `input.*`, `field.*`, `settings.*`; `th` typed `Record<MessageKey, string>`); export the public types from `api.ts` and pin them (R6, R15) — `packages/renderer/src/core/texts.ts`, `packages/renderer/src/messages/en.ts`, `packages/renderer/src/messages/th.ts`, `packages/renderer/src/api.ts`, `packages/renderer/test/node/public-api.test.ts`
 
 ## Phase 3 — Bind a field UI through the public API (P1)
 
@@ -42,7 +42,7 @@ fails to compile and a repeated type is refused. The render, validate and submit
 proven in T010, which needs `<FormRenderer>`.
 
 - [ ] T008 [US1] Write the type tests: `@ts-expect-error` on a `Render` or `Settings` expecting another config or answer type; matching bindings compile with and without `Chart`; `expectTypeOf` on the `RenderProps` of a rating-like fixture (proves AC: AC1). Write the registry test: two bindings of one `type` throw `FieldDefinitionError` with `duplicate_field_type {type}` and a code-only message (proves AC: AC3). Pin the runtime exports `defineFieldUI` and `createFieldUIRegistry` — `packages/renderer/test/types/define-field-ui.test-d.ts`, `packages/renderer/test/node/public-api.test.ts`
-- [ ] T009 [US1] Implement `defineFieldUI` (generic over `D extends FieldDefinition`, parts as properties, frozen result), `FieldUIBinding` (method signatures), `RenderProps`, `SettingsProps`, `ChartProps`, `Upload`, `InputErrorKey`, and `createFieldUIRegistry` (`get`, `types`, `fields` from `createFieldRegistry`); export from `api.ts`; remove `VERSION` from the pin (R1, R2, R20) — `packages/renderer/src/core/define-field-ui.ts`, `packages/renderer/src/core/registry.ts`, `packages/renderer/src/api.ts`
+- [ ] T009 [US1] Implement `defineFieldUI` (generic over `D extends FieldDefinition`, parts as properties, frozen result), `FieldUIBinding` (method signatures), `RenderProps`, `SettingsProps`, `SettingsDraft`, `ChartProps`, `Upload`, `InputErrorKey`, and `createFieldUIRegistry` (`get`, `types`, `fields` from `createFieldRegistry`); export from `api.ts` (`VERSION` is already gone, T003/T004) (R1, R2, R20) — `packages/renderer/src/core/define-field-ui.ts`, `packages/renderer/src/core/registry.ts`, `packages/renderer/src/api.ts`
 
 ## Phase 4 — Fill in and submit a form (P1)
 
@@ -87,7 +87,7 @@ Goal (US5): every part and panel is named, described and operable in both locale
 runs of US5 (AC22, AC24, AC16 axe) sit in Phase 8 because they need the page.
 
 - [ ] T030 [US5] Write the component accessibility sweep over every built-in `Render` and `Settings` panel in `en` and `th`: accessible name equals the label text exactly (no "(required)" marker; required is conveyed by `aria-required` or `required`; date parts are named "<label> <part>"; the group name for groups), help, hint, counter and error are in the accessible description, invalid and required states are exposed (proves AC: AC23) — `packages/renderer/test/browser/a11y.test.tsx`
-- [ ] T031 [US5] Fix what T030 finds and finish the typography rules: `font: inherit` for controls under `[data-songnoi]`, wrapping with `break-words`, AA colours, visible focus ring on every control (R16, R17) — `packages/renderer/src/styles.css`, `packages/renderer/src/fields/shared/controls.tsx`
+- [ ] T031 [US5] Fix what T030 finds and finish the typography rules: `font: inherit` for controls under `[data-songnoi]`, wrapping with `break-words`, AA colours, visible focus ring on every control (R16, R17) — `packages/renderer/src/styles.css` and any `packages/renderer/src/fields/**` file the findings name
 
 ## Phase 8 — See every field on one dev page (P3)
 
@@ -101,7 +101,7 @@ answers 404 in a production build. T033 and T036 carry the US5 e2e proofs.
 
 ## Phase 9 — Polish
 
-- [ ] T036 [P] Write the package README (import `@songnoi/renderer/styles.css`, registry and `FormRenderer` usage, `locale` and `messages`, `upload`, `Settings` is admin-only, the client-component entry) and TSDoc on `RenderProps.onBlur` (portal note) and the public exports; record any plan divergence in `plan.md` in the same commit — `packages/renderer/README.md`, `packages/renderer/src/core/define-field-ui.ts`, `docs/work/002-renderer/plan.md`
+- [ ] T036 [P] Write the package README (R19) (import `@songnoi/renderer/styles.css`, registry and `FormRenderer` usage, `locale` and `messages`, `upload`, `Settings` is admin-only, the client-component entry) and TSDoc on `RenderProps.onBlur` (portal note) and the public exports; record any plan divergence in `plan.md` in the same commit — `packages/renderer/README.md`, `packages/renderer/src/core/define-field-ui.ts`, `docs/work/002-renderer/plan.md`
 - [ ] T037 Run the exit check once: `pnpm format:check`, `lint`, `typecheck`, `test`, `test:browser`, `build`, then the web e2e `chromium` and `dev` projects; confirm the dev page in `en` and `th` has zero axe violations and the keyboard-only run passes; `git diff --quiet origin/main...HEAD -- packages/schema` and `changeset status` pass (proves AC: AC26, schema and changeset part). Record the result and list brief §5 and §10 proposals for the owner — `docs/work/002-renderer/plan.md`
 
 ## Dependencies
