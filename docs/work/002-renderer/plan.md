@@ -630,3 +630,12 @@ SettingsDraft<C>)`, `SettingsDraft<C> = Partial<C>`; schema's config input type 
 Brief proposals for the owner (Claude never edits the brief): §5 lists 9 built-in fields (add
 `file`, ADR 0011) and shows the two-call field API (`defineField` in `@songnoi/schema`, `defineFieldUI`
 with `Render`/`Settings`/`Chart?` in `@songnoi/renderer`, ADR 0007); §10 MVP item 1 says 9 fields.
+
+## Revision 2026-12-06 (/review 1)
+
+- Required state on groups: ARIA 1.2 allows `aria-required` on `radiogroup` but not on `group`, and
+  the earlier axe run never saw `aria-required="true"` because every fixture checkbox and file field
+  was optional. Checkbox and file groups now carry the required text (with an id) in their
+  `aria-describedby`; the dev-page fixtures get one required checkbox and one required file field.
+  AC23 wording updated. Tasks T038–T040.
+- File size unit: the refusal message uses 1 MB = 1,000,000 bytes, matching the Settings panel (R14).

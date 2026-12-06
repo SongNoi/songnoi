@@ -490,7 +490,8 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       for date day / month / year / time parts, the value text (e.g. "3 of 5", in the form's
       chrome language) for rating options, `otherLabel` for the "Other" text input, and its visible text ("Choose file") for the file
       picker button (WCAG 2.5.3). Help, hint, counter and error text are in
-      the accessible description. Invalid and required states are exposed. (R17)
+      the accessible description. Invalid and required states are exposed (a checkbox or file group, where ARIA allows no
+      `aria-required`, exposes "required" through its accessible description). (R17)
 - [ ] **AC24** The dev page in `en` and `th` (form and `Settings` sections) has zero axe violations
       for WCAG 2.1 A and AA rules. A keyboard-only Playwright run fills every field and submits.
       Every focused control shows a visible focus indicator. (R17, R18)

@@ -128,3 +128,9 @@ answers 404 in a production build. T033 and T036 carry the US5 e2e proofs.
   be written at the same time. Their implementation tasks stay sequential (shared `index.ts`).
 - T028 and T029 (different files) can run together after T027.
 - T036 (README, TSDoc) can start once T009 exists and runs beside Phase 8.
+
+## Review 1 (spec-reviewer, 2026-12-06)
+
+- [ ] T038 Write the failing tests for the review findings: a required checkbox group and a required file group expose "required" through their accessible description (not `aria-required`), `aria-required` stays only on `radiogroup` (proves AC: AC23); a file field with `maxSize: 2_000_000` refuses a larger file with a message whose limit is 2 MB (proves AC: AC17, R14 unit parity) — `packages/renderer/test/browser/a11y.test.tsx`, `packages/renderer/test/browser/file.test.tsx`
+- [ ] T039 Fix them: drop `aria-required` from the checkbox and file groups and add the required text (with an id) to the group's `aria-describedby`; use 1 MB = 1,000,000 bytes in the file refusal message; TSDoc on `upload` (the returned ID is untrusted and is validated on submit); make one checkbox and one file field `required: true` in the `en` and `th` dev-page fixtures so the e2e axe run covers them (R13, R14, R17) — `packages/renderer/src/fields/shared/options.tsx`, `packages/renderer/src/fields/file.tsx`, `packages/renderer/src/core/define-field-ui.ts`, `apps/web/src/app/(respond)/dev/renderer/fixtures.ts`
+- [ ] T040 Re-run the renderer unit and browser tests and the web e2e `dev` project; record the result in `plan.md` (proves AC: AC23, AC24)
