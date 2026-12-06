@@ -4,6 +4,10 @@ Built-in, **author-owned** checklist for [spec.md](../spec.md): written by `/spe
 `/clarify`. `[x]` means the author's own evaluation found the item satisfied; `[ ]` items say why
 not. Reviewer-owned checklists (`/checklist`) are separate files and are never ticked here.
 
+Re-evaluated: 2026-12-06 after the clarify write-back (three answers, Claude decisions with the
+owner unavailable). Still 20 / 20 requirements and 28 acceptance criteria. The unticked items are
+unchanged.
+
 Evaluated: 2026-12-06, first draft of spec.md, written after the owner answered intent decisions
 1–4 the same day (1A, 2A, 4A as drafted; 3 changed to 3B, Buddhist Era date entry), logged under
 `## Clarifications` → `### Session 2026-12-06`.
@@ -19,7 +23,7 @@ Evaluated: 2026-12-06, first draft of spec.md, written after the owner answered 
       styles reach consumers (intent open question 1) is left to the plan.
 - [x] Each part says what and why; "how" is deferred to `/impl-plan`.
 - [x] Sections are in the required order, with schema impact first ("No change"). `##
-  Clarifications` follows `## Flags`.
+Clarifications` follows `## Flags`.
 - [x] Both worlds considered. The respondent sees `<FormRenderer>`, and the admin sees `Settings`
       through 004. What must not cross is covered in Edge cases (Permission): `Settings` is
       mounted only in the admin world, admin-written text is rendered as plain text, answers and
@@ -30,7 +34,11 @@ Evaluated: 2026-12-06, first draft of spec.md, written after the owner answered 
 ## Requirement completeness
 
 - [x] No `[NEEDS CLARIFICATION]` markers: **0 used**. Points intent.md did not settle are marked
-      **(Claude decision)**, for the owner to confirm at plan approval: - R3 (unsupported-field notice plus a development warning); - R14 (MB = 1,000,000 bytes); - R18 (dev route absent in production); - the R7 refinement (blur on an untouched field shows nothing).
+      **(Claude decision, owner unavailable 2026-12-06)**, for the owner to confirm at plan
+      approval: - R3 (unsupported-field notice plus a development warning); - R12 (years below
+      2400 BE refused in Thai forms); - R14 (MB = 1,000,000 bytes); - R18 (dev route absent in
+      production); - the R7 refinement (blur on an untouched field shows nothing); - Flag 5
+      (manual screen-reader pass is a release check, not a 002 blocker).
 - [x] Owner answers are written into the sections they affect (R7, R12, R13, R15, Edge cases, AC15,
       AC16, Flags 1 and 5) and logged under `## Clarifications`. The "BE not supported in MVP"
       flag is removed per decision 3B.
@@ -55,7 +63,8 @@ Evaluated: 2026-12-06, first draft of spec.md, written after the owner answered 
 - [x] Every acceptance criterion cites the requirement(s) it proves.
 - [x] Every requirement is proven by at least one acceptance criterion (trace below). The
       screen-reader behaviour of the custom date entry beyond axe and keyboard tests is a named
-      residual risk, with a manual pass recommended (Flag 5). It is not an AC.
+      residual risk, with a manual pass as a `v0.1.0-alpha.1` release check (Flag 5). It is not an
+      AC. The Gregorian-year mis-entry risk is mitigated by R12 and proven by AC15.
 - [x] ADR 0006 exit check is included: - AC25: the dev page shows every field in `en` and `th`; - AC11–AC18 and AC23: component tests per field; - AC24: axe.
 - [x] Flags list every conflict found with the brief, the constitution and the ADRs: - Flag 1: ADR 0003 and the wording of constitution 13; - Flag 2: ADR 0011 is Proposed; - Flag 3: brief §5 and §10; - Flag 4: constitution 14; - Flag 5: the custom date entry; - Flag 7: no BI creep.
 - [ ] Brief and ADR follow-ups resolved. Still open as known gaps: the brief §5/§10 amendment and

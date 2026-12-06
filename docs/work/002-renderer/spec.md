@@ -121,7 +121,7 @@ Each requirement lists the stories it serves.
     form cannot be submitted. The error summary links to the notice.
 
   A bound `Render` that throws is handled the same way, for that field only; submit stays
-  blocked. **(Claude decision)**
+  blocked. **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval)**
 
 **Form rendering and validation**
 
@@ -150,7 +150,7 @@ Each requirement lists the stories it serves.
 - **R7 — Error timing and summary** (US2, US5). Owner decision 4 (2026-12-06):
   - a field's errors appear when it loses focus after the respondent changed it, and on submit.
     After that they update while the respondent types. Tabbing past an untouched field shows
-    nothing (Claude refinement of decision 4);
+    nothing (Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval);
   - a failed submit moves focus to an error summary at the top of the form. The summary has a
     heading with the error count and one link per invalid field, in field order, reading
     "label: message". Activating a link moves focus to that field's first input;
@@ -199,6 +199,13 @@ Each requirement lists the stories it serves.
     are both accepted.
   - An impossible date (31/02), or a year outside Gregorian 0001–9999 after conversion, shows
     `invalid_date`.
+  - In a Thai form, a year below 2400 BE (for example a Gregorian `2026`) is refused with a
+    renderer message that tells the respondent to enter the year in BE (example 2569). It is
+    shown per R7 and at the field like any other error, nothing is stored or converted, and
+    submit stays blocked. This is a client-only input error with its own renderer text key (R15
+    parity applies), not a schema issue code. Cost: dates before 1857 CE cannot be entered in
+    Thai forms. **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan
+    approval)**
   - With `includeTime`, the same date entry plus a 24-hour time entry is turned into a date-time
     carrying the viewer's UTC offset for that local date and time, before validation (the schema
     requires `Z` or `±HH:MM`). The core then normalises it to a UTC instant.
@@ -227,7 +234,7 @@ Each requirement lists the stories it serves.
     controls; drag-and-drop is 004's job. A new option gets an ID from `generateId`. Existing
     option IDs never change.
   - The file panel takes `maxSize` in megabytes (1 MB = 1,000,000 bytes) and stores bytes
-    **(Claude decision)**.
+    **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval)**.
 
 | Type       | `Render` (R9–R13)                                             | `Settings` edits (R14)                                                         |
 | ---------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -279,7 +286,8 @@ Each requirement lists the stories it serves.
   - the last submitted answer set.
 
   It uses a fake in-memory uploader. The route does not exist in production builds (answers 404)
-  **(Claude decision, intent open question 2)**.
+  **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval; intent open
+  question 2)**.
 
 - **R19 — Publishable, self-hosted package** (US1, US5). `@songnoi/renderer`:
   - is ESM-only, with React as a peer dependency;
@@ -349,8 +357,9 @@ Each requirement lists the stories it serves.
 - Locale and form language can differ (for example in the 004 preview: admin locale `en`, a Thai
   form). Chrome follows `locale`. Content is shown as written. The date era follows the form
   language (R12). In the respond flow both come from `meta.language`, so they agree.
-- Thai form, Gregorian year typed by mistake (`2026`): it is read as BE 2026 (Gregorian 1483) and
-  is a valid date. Only the BE hint guards against this (Flag 5).
+- Thai form, Gregorian year typed by mistake (`2026`): refused, because it is below 2400 BE. The
+  field shows the "enter the year in BE (example 2569)" message and nothing is stored (R12). The
+  message follows `locale`, like all chrome.
 - Error params use ASCII digits in both locales. Thai digits are accepted as input in numbers and
   dates, never shown as output.
 - Counter examples: `สวัสดี` counts 4, `ที่` counts 1, `👨‍👩‍👧‍👦` counts 1, all as the server counts.
@@ -368,8 +377,9 @@ Each requirement lists the stories it serves.
   follows R7.
 - Very long labels, option lists and Thai text wrap, never truncate (R16). Dropdowns with many
   options stay keyboard-searchable, as the platform's list allows.
-- Date years: Gregorian 0001–9999 (BE 544–10542 in Thai forms). Anything outside gives
-  `invalid_date`.
+- Date years: Gregorian 0001–9999 in other forms. In Thai forms, BE 2400–10542 (Gregorian
+  1857–9999). Above the range gives `invalid_date`. Below 2400 BE in a Thai form gives the
+  BE-year message (R12), so dates before 1857 CE cannot be entered there.
 
 ## Roadmap phase
 
@@ -423,8 +433,9 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       shows, and `too_few` / `too_many` appear per R7. Answers match the 001 shape. (R11)
 - [ ] **AC15** Date: in a `th` form, `4/11/2569` (also typed in Thai digits) submits `2026-11-04`.
       In an `en` form, `4/11/2026` submits `2026-11-04`. `31/02/2569` and a year outside the
-      range give `invalid_date`. With `includeTime` and the zone fixed to `Asia/Bangkok`,
-      4/11/2569 17:30 submits `2026-11-04T10:30:00.000Z`. (R12)
+      range give `invalid_date`. In a `th` form, `4/11/2026` shows the BE-year message (example 2569) and stores nothing, so submit is blocked; the same date typed as `4/11/2569` stores
+      `2026-11-04`. With `includeTime` and the zone fixed to `Asia/Bangkok`, 4/11/2569 17:30
+      submits `2026-11-04T10:30:00.000Z`. (R12)
 - [ ] **AC16** Date accessibility in `en` and `th`: a keyboard-only test enters a full date and time
       with no pointer. The format hint is part of the entry's accessible description. An error
       is announced and tied to the entry. axe reports zero violations for the date field. (R12,
@@ -443,7 +454,8 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
 - [ ] **AC20** Option `Settings`: an added option gets a new ID that passes `idSchema` and differs
       from the existing ones. Renaming, reordering (by keyboard) and removing never change
       another option's ID. (R14)
-- [ ] **AC21** Message parity test: `en` and `th` have identical keys and no empty text. A host
+- [ ] **AC21** Message parity test: `en` and `th` have identical keys (including the BE-year
+      message key) and no empty text. A host
       override replaces exactly the overridden text, and the others fall back. `locale="th"`
       renders Thai chrome. (R15)
 - [ ] **AC22** In Chromium, renderer text has a computed line height of 1.75 × its font size. No
@@ -487,11 +499,12 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
    Native date inputs bring platform accessibility for free. A custom day/month/year entry must
    earn it. R12 and R17 require a programmatic label, a format hint, full keyboard use and
    announced errors, proven by AC16 (keyboard-only entry, announced errors, axe) and AC24. The
-   residual risk is behaviour with real screen readers (NVDA, VoiceOver, TalkBack), which axe and
-   Playwright do not prove. A manual screen-reader pass is recommended before `v0.1.0-alpha.1`.
-   A second risk: in a Thai form, a respondent who types a Gregorian year stores a date 543 years
-   early, and validation cannot tell. Only the hint guards against it. The 001 note "002 must
-   convert BE input" is satisfied by R12.
+   automated tests (keyboard-only entry, announced errors, axe) are 002's exit check. Real screen
+   readers cannot be proven by automation, so a manual pass (NVDA, VoiceOver, TalkBack) is a
+   release check for `v0.1.0-alpha.1`, not a 002 blocker.
+   The second risk, a Gregorian year typed in a Thai form, is mitigated: years below 2400 BE are
+   refused with a BE-year message (R12, AC15). The cost is that dates before 1857 CE cannot be
+   entered in Thai forms. The 001 note "002 must convert BE input" is satisfied by R12.
 6. **Size:** 20 of 20 requirements and 28 acceptance criteria. Within ADR 0006's limit, so the
    002a/002b split (intent open question 3) is not triggered. `/tasks` must still fit 40 tasks.
    If it cannot, split as intent open question 3 proposes, by requirement: 002a takes R1–R10 and
@@ -518,3 +531,18 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
 - Q: Error timing (intent decision 4)? → A: As drafted (4A). Errors show on blur and submit, then
   update live, with a focused summary linking to each field on submit. Owner decision. → R7, AC8,
   AC9. Claude refinement to confirm: blur on an untouched field shows nothing.
+- Q: In a Thai form, what if the respondent types a Gregorian year (for example 2026)? → A: Years
+  below 2400 BE are refused with a message telling the respondent to enter the year in BE
+  (example 2569). Nothing is stored. It is a renderer message key, not a schema issue code.
+  Cost: dates before 1857 CE cannot be entered in Thai forms. Claude decision, owner unavailable
+  2026-12-06; owner confirms at plan approval. → R12, Edge cases (i18n, Limits), AC15, AC21,
+  Flag 5.
+- Q: Real screen readers cannot be proven by automated tests. → A: The automated tests
+  (keyboard-only entry, announced errors, axe) are 002's exit check. A manual screen-reader pass
+  (NVDA, VoiceOver, TalkBack) is a release check for `v0.1.0-alpha.1`, not a 002 blocker. Claude
+  decision, owner unavailable 2026-12-06; owner confirms at plan approval. → Flag 5.
+- Q: Confirm Claude's small decisions? → A: All four confirmed as drafted: (a) a missing binding
+  shows an "unsupported field" notice and blocks submit (R3); (b) file `maxSize` is entered in
+  MB, 1 MB = 1,000,000 bytes (R14); (c) the dev page answers 404 in production (R18); (d)
+  tabbing past an untouched field shows no error until submit (R7). Claude decision, owner
+  unavailable 2026-12-06; owner confirms at plan approval. → R3, R7, R14, R18.
