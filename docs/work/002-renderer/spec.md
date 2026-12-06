@@ -485,10 +485,11 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       `overflow: hidden` with a fixed height on text containers). (R16)
 - [ ] **AC23** Component accessibility tests per built-in field and `Settings` panel: the accessible
       name of a single-control field equals the label text exactly (no required marker); a group
-      (radio / checkbox group, date fieldset) is named by the label; inner controls are named by
+      (radio / checkbox group, date fieldset, file field) is named by the label; inner controls are named by
       their own visible text: the option label for each radio / checkbox, "<label> <part name>"
       for date day / month / year / time parts, the value text (e.g. "3 of 5", in the form's
-      chrome language) for rating options, and `otherLabel` for the "Other" text input. Help, hint, counter and error text are in
+      chrome language) for rating options, `otherLabel` for the "Other" text input, and its visible text ("Choose file") for the file
+      picker button (WCAG 2.5.3). Help, hint, counter and error text are in
       the accessible description. Invalid and required states are exposed. (R17)
 - [ ] **AC24** The dev page in `en` and `th` (form and `Settings` sections) has zero axe violations
       for WCAG 2.1 A and AA rules. A keyboard-only Playwright run fills every field and submits.

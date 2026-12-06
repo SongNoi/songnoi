@@ -6,6 +6,7 @@ export interface TypedField {
   type: string
   label: string
   required?: boolean
+  help?: string
   config?: Record<string, unknown>
 }
 

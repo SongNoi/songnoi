@@ -598,3 +598,6 @@ SettingsDraft<C>)`, `SettingsDraft<C> = Partial<C>`; schema's config input type 
 - **M2/M4/M5/L3** (third `/analyze` pass, main session) — `SettingsDraft` is type-shaped only;
   draft reset compares deep-equal to the last emitted config; a local numeric parse error blocks
   emission for the whole panel; that local error uses `settings.notANumber`, not `issue.invalid`.
+- **Implement (T030)** — the file field is a group named by its label; its picker button is named by
+  its visible text (WCAG 2.5.3 Label in Name); required and invalid are exposed on the group. AC23
+  wording updated to match.

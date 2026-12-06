@@ -67,3 +67,62 @@ export function linkAt(summary: Element, index: number): HTMLAnchorElement {
   if (!link) throw new Error(`summary has no link ${String(index)}`)
   return link
 }
+
+// Accessible name and description computed from the DOM (a small accname subset: enough for the
+// renderer's markup, T030). Hidden (`aria-hidden`) descendants and embedded controls add no text.
+const EMBEDDED = "input, select, textarea"
+
+function contentOf(root: Element, skip?: Element): string {
+  const walk = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? ""
+    if (!(node instanceof Element)) return ""
+    if (node === skip || node.getAttribute("aria-hidden") === "true" || node.matches(EMBEDDED))
+      return ""
+    return [...node.childNodes].map(walk).join("")
+  }
+  return [...root.childNodes].map(walk).join("").replace(/\s+/g, " ").trim()
+}
+
+function referenced(el: Element, attribute: string): string {
+  return (el.getAttribute(attribute) ?? "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((id) => {
+      const target = document.getElementById(id)
+      return target ? contentOf(target) : ""
+    })
+    .filter(Boolean)
+    .join(" ")
+}
+
+/** The accessible name: `aria-labelledby`, `aria-label`, `<label>`, `<legend>`, then own content. */
+export function accessibleName(el: Element): string {
+  const labelled = referenced(el, "aria-labelledby")
+  if (labelled) return labelled
+  const label = el.getAttribute("aria-label")?.trim()
+  if (label) return label
+  if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement) {
+    const text = [...(el.labels ?? [])].map((l) => contentOf(l, el)).join(" ")
+    if (text) return text
+  }
+  if (el instanceof HTMLFieldSetElement) {
+    const legend = el.querySelector(":scope > legend")
+    if (legend) return contentOf(legend)
+  }
+  return el instanceof HTMLButtonElement ? contentOf(el) : ""
+}
+
+/** The accessible description: the text of every element `aria-describedby` points at. */
+export const accessibleDescription = (el: Element): string => referenced(el, "aria-describedby")
+
+/** `attribute=id` for every `aria-labelledby` / `aria-describedby` id under `root` with no element. */
+export function danglingIds(root: ParentNode): string[] {
+  return ["aria-labelledby", "aria-describedby"].flatMap((attribute) =>
+    [...root.querySelectorAll(`[${attribute}]`)].flatMap((el) =>
+      (el.getAttribute(attribute) ?? "")
+        .split(/\s+/)
+        .filter((id) => id && !document.getElementById(id))
+        .map((id) => `${attribute}=${id}`),
+    ),
+  )
+}
