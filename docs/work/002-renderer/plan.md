@@ -242,7 +242,7 @@ params?): string; issue(issue: Issue): string }`; `MessageOverrides` below. All 
 ### Field parts (R9–R13)
 
 All parts use the class recipes in `fields/shared/controls.tsx` (input, textarea, select, button,
-choice row, focus ring `sn:focus-visible:outline-2 sn:outline-offset-2`), `aria-invalid={invalid}`,
+choice row, focus ring `sn:focus-visible:outline-2 sn:outline-offset-2 sn:outline-neutral-900`), `aria-invalid={invalid}`,
 `aria-required` where the role allows, and `aria-describedby={ids.describedBy + own hint ids}`.
 
 - **text / textarea** (`shared/text.tsx`): `<input>` / `<textarea>` with `id={ids.input}`; emits
@@ -314,7 +314,8 @@ release check for `v0.1.0-alpha.1`.
 - With `upload`: a visually hidden `<input type="file" tabIndex={-1} aria-hidden>` (`multiple`
   when `maxFiles > 1`, `accept` from `allowedTypes`) behind a visible `<button id={ids.input}>`
   "Choose file(s)" in the renderer's language (the native control's text follows the browser
-  language, which would break R15). The button is labelled by field label + its text.
+  language, which would break R15). The whole field is a `role="group"` (`aria-labelledby` the
+  label, `aria-describedby`, `aria-required`, `aria-invalid`); the button is named by its own text.
 - Pick: refuse, before `upload`, files beyond `maxFiles − kept`, over `maxSize`, or whose
   `file.type` matches no `allowedTypes` entry (exact, case-insensitive, or `type/*` prefix;
   empty type fails a restricted field). Refusals are listed by file name and reason in a
@@ -394,7 +395,7 @@ PHASE_DEVELOPMENT_SERVER`. `next build` never compiles the page, so production a
   `parseFormSchema(…, createFieldRegistry(builtInFields))` and renders `<RendererDemo
 schema locale>`.
 - `renderer-demo.tsx` (`"use client"`): imports `@songnoi/renderer/styles.css`, builds the UI
-  registry from `builtInFieldUIs`, renders `<FormRenderer>` with the fake uploader (300 ms delay,
+  registry from `builtInFieldUIs`, renders `<FormRenderer>` with the fake uploader (20 ms delay, so the keyboard-only e2e run reaches Submit after the upload settles;
   returns `generateId()`, rejects for names starting `fail`), the last submitted answers in a
   `<pre>` inside an `aria-live` region, and one `<FieldSettings>` per built-in (default configs)
   with its last emitted config.
@@ -601,3 +602,7 @@ SettingsDraft<C>)`, `SettingsDraft<C> = Partial<C>`; schema's config input type 
 - **Implement (T030)** — the file field is a group named by its label; its picker button is named by
   its visible text (WCAG 2.5.3 Label in Name); required and invalid are exposed on the group. AC23
   wording updated to match.
+- **Implement (T031)** — `aria-required` sits on the `role="group"` of the checkbox and file fields as
+  AC23 asks, but ARIA 1.2 (and axe `aria-allowed-attr`) does not allow it on `group`: check AC24's axe run
+  on the dev page; if it flags a required checkbox/file field, move it to the checkboxes / drop it and
+  rely on the description. Focus outline colour is explicit (neutral-900, 17.9:1 on white).
