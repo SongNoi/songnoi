@@ -1,15 +1,21 @@
 import { describe, expect, it } from "vitest"
 import * as api from "../../src/api"
 import type {
+  ChartProps,
+  FieldUIBinding,
+  FieldUIRegistry,
   Locale,
   MessageKey,
   MessageOverrides,
+  RenderProps,
   RendererMessages,
+  SettingsDraft,
+  SettingsProps,
   Translator,
 } from "../../src/api"
 
 // Pins the exact runtime export list (R6, R15). Extend it when a task adds a runtime export.
-const RUNTIME_EXPORTS: string[] = []
+const RUNTIME_EXPORTS: string[] = ["createFieldUIRegistry", "defineFieldUI"]
 
 describe("public API", () => {
   it("exports exactly the documented runtime names", () => {
@@ -24,5 +30,18 @@ describe("public API", () => {
     const t: Pick<Translator, "text"> = { text: () => "" }
     expect(Object.keys(overrides)).toEqual(["th"])
     expect(t.text(key)).toBe("")
+  })
+
+  it("exports the binding types (compile-time check)", () => {
+    type Sample = { max: number }
+    const names: [
+      FieldUIBinding | undefined,
+      FieldUIRegistry | undefined,
+      RenderProps<Sample, number> | undefined,
+      SettingsProps<Sample> | undefined,
+      SettingsDraft<Sample> | undefined,
+      ChartProps<Sample> | undefined,
+    ] = [undefined, undefined, undefined, undefined, undefined, undefined]
+    expect(names).toHaveLength(6)
   })
 })
