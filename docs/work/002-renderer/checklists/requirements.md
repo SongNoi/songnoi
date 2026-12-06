@@ -95,7 +95,7 @@ Clarifications` follows `## Flags`.
 
 | Req | Proven by  | Req | Proven by        |
 | --- | ---------- | --- | ---------------- |
-| R1  | AC1        | R11 | AC14             |
+| R1  | AC1, AC19  | R11 | AC14             |
 | R2  | AC2, AC3   | R12 | AC15, AC16       |
 | R3  | AC4        | R13 | AC17, AC18       |
 | R4  | AC5        | R14 | AC19, AC20       |

@@ -97,7 +97,8 @@ Each requirement lists the stories it serves.
 - **R1 — Typed binding** (US1). `defineFieldUI(fieldDefinition, { Render, Settings, Chart? })`
   returns a binding whose part props are typed from the core's inferred config and answer types:
   - `Render` receives the parsed config, the current value, a change callback, a blur callback,
-    the locale, the form `language` (the date era depends on it), whether the field is in error,
+    the locale, the form `language` (the date era depends on it), `t` (the translator for
+    renderer texts), whether the field is required, whether the field is in error,
     what it needs to tie its inputs to the label, help and error text, the `fieldId`, and the
     host's `upload` function (file only; may be absent).
   - `Settings` receives the parsed config, the config issues to show, a change callback that
@@ -120,7 +121,8 @@ Each requirement lists the stories it serves.
   the UI registry, `<FormRenderer>` never fails as a whole:
   - the other fields render and work;
   - that field shows a visible "unsupported field" notice in place, with the field's label;
-  - a developer warning names the type in development builds only;
+  - a developer warning names the type in development builds only. A `Render` that throws gets
+    the same development-only warning, naming the field type;
   - the field cannot be answered, and because `validateResponse` reports the missing type, the
     form cannot be submitted. The error summary links to the notice.
 
@@ -273,7 +275,11 @@ Each requirement lists the stories it serves.
   (checked by AC22). The renderer loads no font; it uses the host's font (the web
   app bundles Kanit, ADR 0003).
 - **R17 — WCAG 2.1 AA** (US5, US3, US4). Every `<FormRenderer>` field and `Settings` control:
-  - has a programmatic name: its label, or the group name for choice, checkbox and rating groups;
+  - has a programmatic name: a single-control field is named by the label text exactly (no
+    required marker); a group (radio / checkbox group, date fieldset) is named by the label;
+    inner controls are named by their own visible text (option label; "<label> <part name>" for
+    date parts; rating options by value text such as "3 of 5" in the chrome language; the
+    "Other" input by `otherLabel`);
   - has its help, hint, counter and error text programmatically tied to it;
   - exposes its invalid and required states. Errors are announced when they appear (R7);
   - is fully operable by keyboard in a logical order, with a visible focus indicator;
@@ -476,7 +482,11 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
       line height is at least 1.75 × its font size and which has no overflow clipping (no
       `overflow: hidden` with a fixed height on text containers). (R16)
 - [ ] **AC23** Component accessibility tests per built-in field and `Settings` panel: the accessible
-      name equals the label (the group name for groups). Help, hint, counter and error text are in
+      name of a single-control field equals the label text exactly (no required marker); a group
+      (radio / checkbox group, date fieldset) is named by the label; inner controls are named by
+      their own visible text: the option label for each radio / checkbox, "<label> <part name>"
+      for date day / month / year / time parts, the value text (e.g. "3 of 5", in the form's
+      chrome language) for rating options, and `otherLabel` for the "Other" text input. Help, hint, counter and error text are in
       the accessible description. Invalid and required states are exposed. (R17)
 - [ ] **AC24** The dev page in `en` and `th` (form and `Settings` sections) has zero axe violations
       for WCAG 2.1 A and AA rules. A keyboard-only Playwright run fills every field and submits.
@@ -498,9 +508,9 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
 1. **ADR 0003 amendment: renderer-owned texts** (owner decision 2, 2026-12-06). ADR 0003 says
    error codes map to `apps/web/messages/{en,th}.json`. Under R15, the renderer package ships its
    own `en` and `th` texts with a parity test, and hosts may override them. **The plan makes the
-   ADR 0003 amendment.** Constitution 13 ("UI text lives in `messages/{en,th}.json`") is met in
-   spirit: the package's files keep identical keys and are tested. The plan says whether a
-   `/constitution` PATCH is wanted for the wording.
+   ADR 0003 amendment.** Constitution 13 ("UI text lives in `messages/{en,th}.json`") is met
+   explicitly: constitution 1.0.1 (2026-12-06) allows package-owned `en`/`th` texts in
+   principle 13, and the package's files keep identical keys and are tested.
 2. **ADR 0011 is still Proposed.** The `file` field halves (R13, R14) build on it, as 001 did. It
    stays a known gap until the owner amends brief §5 and §10.
 3. **Brief §5 and §10 gaps from 001 remain** (owner action). §5 still lists 8 fields and shows the
@@ -555,6 +565,7 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
   (keyboard-only entry, announced errors, axe) are 002's exit check. A manual screen-reader pass
   (NVDA, VoiceOver, TalkBack) is a release check for `v0.1.0-alpha.1`, not a 002 blocker. Owner
   decision, 2026-12-06. → Flag 5.
+- /analyze remediation 2 (N3, N8, N9, N10, N12): wording only; no new decision.
 - Q: Confirm Claude's small decisions? → A: All four confirmed as drafted: (a) a missing binding
   shows an "unsupported field" notice and blocks submit (R3); (b) file `maxSize` is entered in
   MB, 1 MB = 1,000,000 bytes (R14); (c) the dev page answers 404 in production (R18); (d)
