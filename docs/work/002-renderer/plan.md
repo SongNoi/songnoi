@@ -611,3 +611,22 @@ SettingsDraft<C>)`, `SettingsDraft<C> = Partial<C>`; schema's config input type 
   AC23 asks, but ARIA 1.2 (and axe `aria-allowed-attr`) does not allow it on `group`: check AC24's axe run
   on the dev page; if it flags a required checkbox/file field, move it to the checkboxes / drop it and
   rely on the description. Focus outline colour is explicit (neutral-900, 17.9:1 on white).
+
+## Exit check result (T037, 2026-12-06)
+
+- `pnpm format:check`, `lint`, `typecheck`: green.
+- `pnpm test`: schema 2573, renderer 176, web 64 passed. `pnpm test:browser`: schema 2562, renderer
+  350 passed (Chromium, `Asia/Bangkok`).
+- `pnpm build`: green; the production build has no `/dev/renderer` route.
+- Web e2e: 23 passed: `chromium` (smoke, production 404) and `dev` (all 9 fields and panels in `en`
+  and `th`, fake uploader, same-origin only, axe zero violations for form, Settings and date fields,
+  keyboard-only fill and submit, visible focus, Thai line height and wrapping).
+- `git diff --quiet origin/main...HEAD -- packages/schema`: untouched. `changeset status`:
+  `@songnoi/renderer` minor.
+- `pnpm test:integration` locally: 10 of 11 passed; the existing `/api/health` "Postgres not
+  reachable" case times out in this WSL host (connection to a dead port hangs). 002 touches no
+  database code; CI is the arbiter.
+
+Brief proposals for the owner (Claude never edits the brief): §5 lists 9 built-in fields (add
+`file`, ADR 0011) and shows the two-call field API (`defineField` in `@songnoi/schema`, `defineFieldUI`
+with `Render`/`Settings`/`Chart?` in `@songnoi/renderer`, ADR 0007); §10 MVP item 1 says 9 fields.

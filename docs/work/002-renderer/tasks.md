@@ -102,7 +102,7 @@ answers 404 in a production build. T033 and T036 carry the US5 e2e proofs.
 ## Phase 9 — Polish
 
 - [x] T036 [P] Write the package README (R19) (import `@songnoi/renderer/styles.css`, registry and `FormRenderer` usage, `locale` and `messages`, `upload`, `Settings` is admin-only, the client-component entry) and TSDoc on `RenderProps.onBlur` (portal note) and the public exports; record any plan divergence in `plan.md` in the same commit — `packages/renderer/README.md`, `packages/renderer/src/core/define-field-ui.ts`, `docs/work/002-renderer/plan.md`
-- [ ] T037 Run the exit check once: `pnpm format:check`, `lint`, `typecheck`, `test`, `test:browser`, `build`, then the web e2e `chromium` and `dev` projects; confirm the dev page in `en` and `th` has zero axe violations and the keyboard-only run passes; `git diff --quiet origin/main...HEAD -- packages/schema` and `changeset status` pass (proves AC: AC26, schema and changeset part). Record the result and list brief §5 and §10 proposals for the owner — `docs/work/002-renderer/plan.md`
+- [x] T037 Run the exit check once: `pnpm format:check`, `lint`, `typecheck`, `test`, `test:browser`, `build`, then the web e2e `chromium` and `dev` projects; confirm the dev page in `en` and `th` has zero axe violations and the keyboard-only run passes; `git diff --quiet origin/main...HEAD -- packages/schema` and `changeset status` pass (proves AC: AC26, schema and changeset part). Record the result and list brief §5 and §10 proposals for the owner — `docs/work/002-renderer/plan.md`
 
 ## Dependencies
 
