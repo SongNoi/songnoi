@@ -3,6 +3,7 @@ import type { FieldUIBinding } from "./define-field-ui"
 
 // The UI registry (spec R2): built from a plain list, built-ins and plugins alike.
 
+/** A set of field UI bindings keyed by field `type`. */
 export interface FieldUIRegistry {
   /** The binding registered for `type`, or `undefined`. */
   get(type: string): FieldUIBinding | undefined

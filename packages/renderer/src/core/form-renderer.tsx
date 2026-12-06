@@ -16,14 +16,19 @@ import { ErrorSummary, type SummaryItem } from "./error-summary"
 import type { FieldUIRegistry } from "./registry"
 import { createTranslator, type Locale, type MessageKey, type MessageOverrides } from "./texts"
 
+/** Props of `FormRenderer`. */
 export interface FormRendererProps {
+  /** A parsed form schema (the output of `parseFormSchema`). */
   schema: FormSchema
+  /** Resolves each field `type` to its UI parts. */
   registry: FieldUIRegistry
   /** Chrome language. Default `"en"`. */
   locale?: Locale
+  /** Per-locale text overrides; keys left out keep the shipped text. */
   messages?: MessageOverrides
   /** Called once per valid submit; a returned promise keeps the form busy until it settles. */
   onSubmit: (answers: Record<string, unknown>) => unknown
+  /** Stores a picked file and resolves to its file ID; needed by file fields. */
   upload?: Upload
 }
 

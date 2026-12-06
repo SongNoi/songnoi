@@ -6,13 +6,17 @@ import { createTranslator, type Locale, type MessageOverrides } from "./texts"
 
 type Config = Readonly<Record<string, unknown>>
 
+/** Props of `FieldSettings`. */
 export interface FieldSettingsProps {
+  /** The registry binding of the field type being configured. */
   binding: FieldUIBinding
   /** The field's current config. Pass `key={fieldId}` so another field starts fresh. */
   config: Config
   /** Gets only configs the core accepts (its parse output, defaults filled in). */
   onChange(config: Config): void
+  /** Chrome language. */
   locale: Locale
+  /** Per-locale text overrides. */
   messages?: MessageOverrides
 }
 
@@ -48,7 +52,7 @@ function sameJson(a: unknown, b: unknown): boolean {
   return keys.every((key) => Object.hasOwn(right, key) && sameJson(left[key], right[key]))
 }
 
-/** The settings panel of one field type; emits a config only when the core accepts it (R14). */
+/** The settings panel of one field type (admin-only); emits a config only when the core accepts it (R14). */
 export function FieldSettings(props: FieldSettingsProps) {
   const { binding, config, locale, messages } = props
   const t = useMemo(() => createTranslator(locale, messages), [locale, messages])

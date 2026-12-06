@@ -15,11 +15,14 @@ export type RendererMessages = Record<MessageKey, string>
 export type MessageOverrides = Partial<Record<Locale, Partial<Record<MessageKey, string>>>>
 
 type ParamValue = string | number | null | undefined | readonly (string | number)[]
+/** Values a message can interpolate. */
 export type MessageParams = Readonly<Record<string, ParamValue>>
 
 /** What parts receive as `t`. */
 export interface Translator {
+  /** The text for `key`, with `{param}` placeholders filled from `params`. */
   text(key: MessageKey, params?: MessageParams): string
+  /** The text for a schema issue, by its code. */
   issue(issue: Issue): string
 }
 
@@ -30,6 +33,7 @@ export type IssueMessageKey = `issue.${Issue["code"]}` extends MessageKey
 
 const tables: Record<Locale, RendererMessages> = { en, th }
 
+/** Builds a `Translator` for `locale`, applying `overrides` on top of the shipped table. */
 export function createTranslator(locale: Locale, overrides: MessageOverrides = {}): Translator {
   const table: Record<string, string> = { ...tables[locale] }
   const own = overrides[locale]

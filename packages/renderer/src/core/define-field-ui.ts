@@ -16,7 +16,11 @@ export interface RenderProps<C, A> {
   config: C
   value: A | undefined
   onChange(value: A | undefined, inputError?: InputErrorKey): void
-  /** Report blur explicitly (for example from a portal) so "touched" stays right. */
+  /**
+   * Report blur explicitly. Call it when focus leaves the control without a DOM `blur` reaching
+   * the field wrapper, for example when the control opens a popover rendered in a portal.
+   * Without it, "touched" (and so error display on blur) stays wrong.
+   */
   onBlur(): void
   /** Chrome language. */
   locale: Locale
