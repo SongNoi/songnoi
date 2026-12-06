@@ -1,0 +1,12 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(sn);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(sn);
+
+/* No preflight (ADR 0013): the host owns resets. Controls do not inherit fonts without one. */
+@layer base {
+  [data-songnoi],
+  [data-songnoi] :where(input, textarea, select, button) {
+    font: inherit;
+    line-height: 1.75;
+  }
+}

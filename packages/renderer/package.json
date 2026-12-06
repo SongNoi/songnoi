@@ -15,26 +15,36 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./styles.css": "./dist/styles.css",
     "./package.json": "./package.json"
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && tailwindcss -i src/styles.css -o dist/styles.css --minify && node -e \"const f='dist/styles.css',fs=require('node:fs');fs.writeFileSync(f,fs.readFileSync(f,'utf8').replace(' | https://tailwindcss.com',''))\"",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "peerDependencies": {
+    "@songnoi/schema": "workspace:^",
     "react": "^19.0.0"
   },
   "devDependencies": {
     "@songnoi/config": "workspace:*",
+    "@songnoi/schema": "workspace:*",
+    "@tailwindcss/cli": "4.3.4",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitest/browser-playwright": "5.1.0",
     "eslint": "10.14.0",
+    "playwright": "1.64.1",
     "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwindcss": "4.3.4",
     "tsdown": "0.23.5",
     "typescript": "6.0.3",
     "vitest": "5.1.0"

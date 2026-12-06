@@ -368,7 +368,9 @@ for its controls (browsers do not inherit fonts into controls without preflight)
 `break-words` (lint: a `no-restricted-syntax` regex on those class names in `src/`). Colours:
 neutral-900 text, neutral-600 secondary, red-700 errors, all ≥ 4.5:1 on white; errors also carry
 an icon-free text prefix, never colour alone. Build: `tsdown && tailwindcss -i src/styles.css -o
-dist/styles.css --minify`.
+dist/styles.css --minify`, then a one-line `node -e` drops ` | https://tailwindcss.com` from the
+`/*! tailwindcss ... */` license comment (the Tailwind CLI always emits it; AC27 scans `dist` for
+`http(s)` URLs, and the MIT notice stays).
 
 ### Dev page (R18, US6)
 
