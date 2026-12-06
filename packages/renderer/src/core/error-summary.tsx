@@ -23,7 +23,7 @@ export function ErrorSummary({ id, title, items, onSelect, ref }: ErrorSummaryPr
     <div
       ref={ref}
       tabIndex={-1}
-      role="group"
+      role="region"
       aria-labelledby={id}
       className="sn:mb-6 sn:rounded-md sn:border-2 sn:border-red-700 sn:p-4 sn:break-words sn:focus-visible:outline-2 sn:focus-visible:outline-offset-2 sn:focus-visible:outline-red-700"
     >

@@ -78,7 +78,7 @@ describe("AC15: date-input, date only", () => {
     "%s ends as invalid_date (refused here, or by the core), never a made-up date",
     (_name, day, month, year, language) => {
       const result = D(day, month, year, language)
-      if (result.ok) expect(coreSays(result.value as string)).toBe("invalid_date")
+      if (result.ok) expect(coreSays(String(result.value))).toBe("invalid_date")
       else expect(result).toEqual({ ok: false, error: "invalid_date" })
     },
   )
@@ -130,7 +130,7 @@ describe("AC15: date-input, includeTime", () => {
   it("keeps years 1 to 99 (no two-digit shift)", () => {
     const result = DT("1", "1", "50", "0", "0")
     expect(result.ok).toBe(true)
-    expect(result.ok && new Date(result.value as string).getFullYear()).toBe(50)
+    expect(result.ok && new Date(String(result.value)).getFullYear()).toBe(50)
   })
 
   it("is unanswered when the date and time parts are all empty", () => {

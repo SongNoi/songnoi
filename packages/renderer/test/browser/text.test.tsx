@@ -38,15 +38,19 @@ function schemaFor(type: Kind, config?: Record<string, unknown>): FormSchema {
   return parsed.schema
 }
 
+function textareaOf(container: HTMLElement): HTMLTextAreaElement {
+  const el = container.querySelector("textarea")
+  if (!el) throw new Error("no textarea")
+  return el
+}
+
 function mount(kind: Kind, config?: Record<string, unknown>) {
   const onSubmit = vi.fn<(answers: unknown) => unknown>()
   const container = render(
     <FormRenderer schema={schemaFor(kind, config)} registry={registry} onSubmit={onSubmit} />,
   )
   const field = (): HTMLInputElement | HTMLTextAreaElement =>
-    kind === "text"
-      ? inputOf(container, "Comment")
-      : (container.querySelector("textarea") as HTMLTextAreaElement)
+    kind === "text" ? inputOf(container, "Comment") : textareaOf(container)
   return {
     container,
     onSubmit,

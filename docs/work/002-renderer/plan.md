@@ -267,6 +267,9 @@ choice row, focus ring `sn:focus-visible:outline-2 sn:outline-offset-2`), `aria-
 
 ### Date entry (R12, R17; owner decision 3B)
 
+The error summary is `role="region"` (was `group`), so a field's `role="group"` is the only group
+in a field-level query (T022 tests).
+
 Structure: a `role="group"` named by the field label and described by the format hint (and the
 error). Inside, three labelled text inputs in D / M / Y order for every language (AC15 uses it
 for both): visible small labels "Day", "Month", "Year (BE)" / "Year", `inputMode="numeric"`,
@@ -274,6 +277,8 @@ for both): visible small labels "Day", "Month", "Year (BE)" / "Year", `inputMode
 marker excluded) and
 `aria-describedby` = hint (+ error). `id={ids.input}` is on Day, so summary links land there.
 With `includeTime`, a second row "Time (24-hour)" with Hour and Minute inputs, built the same way.
+The year label is "Year (BE)" only when the form is BE and the chrome is `th`; a BE form in an `en`
+chrome keeps "Year" and relies on the BE hint (the committed date tests fix this).
 Hint texts: `field.date.hint_be` "Day / month / Buddhist Era year, e.g. 4 11 2569",
 `field.date.hint` "Day / month / year, e.g. 4 11 2026", plus `field.time.hint`.
 

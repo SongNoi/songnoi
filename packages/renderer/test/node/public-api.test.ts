@@ -19,8 +19,13 @@ import type {
 const RUNTIME_EXPORTS: string[] = [
   "FormRenderer",
   "builtInFieldUIs",
+  "checkboxFieldUI",
+  "choiceFieldUI",
   "createFieldUIRegistry",
+  "dateFieldUI",
   "defineFieldUI",
+  "dropdownFieldUI",
+  "fileFieldUI",
   "numberFieldUI",
   "ratingFieldUI",
   "textFieldUI",

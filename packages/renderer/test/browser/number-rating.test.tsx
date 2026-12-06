@@ -3,7 +3,6 @@ import { act } from "react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { createFieldUIRegistry, FormRenderer } from "../../src/api"
 import { createTranslator, type Locale } from "../../src/core/texts"
-import { en } from "../../src/messages/en"
 import { numberFieldUI, ratingFieldUI } from "../../src/fields/index"
 import { click, inputOf, press, submitButton, tab, textOfIds, type } from "./dom"
 import { cleanup, render } from "./render-helper"
@@ -160,10 +159,17 @@ const radiosOf = (container: HTMLElement): HTMLInputElement[] => [
 const iconsOf = (container: HTMLElement): SVGElement[] => [
   ...container.querySelectorAll<SVGElement>('[role="radiogroup"] svg'),
 ]
-const choose = (radio: HTMLInputElement) =>
-  act(() => {
+const choose = async (radio: HTMLInputElement) => {
+  await act(async () => {
     radio.click()
+    await Promise.resolve()
   })
+}
+const radioAt = (container: HTMLElement, index: number): HTMLInputElement => {
+  const radio = radiosOf(container)[index]
+  if (!radio) throw new Error(`no radio ${String(index)}`)
+  return radio
+}
 const checkedIndex = (container: HTMLElement) => radiosOf(container).findIndex((r) => r.checked)
 const clearButton = (container: HTMLElement) =>
   [...container.querySelectorAll("button")].find(
@@ -203,7 +209,7 @@ describe("AC13: rating", () => {
   it("fills the icons up to the chosen value (a shape change, not only colour)", async () => {
     const { container } = mount("rating")
     const before = iconsOf(container).map((svg) => svg.innerHTML)
-    await choose(radiosOf(container)[2] as HTMLInputElement)
+    await choose(radioAt(container, 2))
     const after = iconsOf(container).map((svg) => svg.innerHTML)
     expect(after[0]).toBe(after[2])
     expect(after[3]).toBe(after[4])
@@ -213,7 +219,7 @@ describe("AC13: rating", () => {
 
   it("submits the chosen integer", async () => {
     const { container, onSubmit, submit } = mount("rating")
-    await choose(radiosOf(container)[3] as HTMLInputElement)
+    await choose(radioAt(container, 3))
     expect(checkedIndex(container)).toBe(3)
     await submit()
     const answers = onSubmit.mock.calls[0]?.[0] as { f: unknown }
@@ -238,10 +244,10 @@ describe("AC13: rating", () => {
 
   it("an optional rating can be cleared and is then omitted", async () => {
     const { container, onSubmit, submit } = mount("rating")
-    await choose(radiosOf(container)[1] as HTMLInputElement)
+    await choose(radioAt(container, 1))
     const button = clearButton(container)
-    expect(button).toBeDefined()
-    await click(button as HTMLButtonElement)
+    if (!button) throw new Error("no clear button")
+    await click(button)
     expect(checkedIndex(container)).toBe(-1)
     await submit()
     expect(onSubmit).toHaveBeenCalledWith({})
@@ -249,7 +255,7 @@ describe("AC13: rating", () => {
 
   it("a required rating has no clear button", async () => {
     const { container } = mount("rating", { required: true })
-    await choose(radiosOf(container)[1] as HTMLInputElement)
+    await choose(radioAt(container, 1))
     expect(clearButton(container)).toBeUndefined()
   })
 

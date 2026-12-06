@@ -63,9 +63,10 @@ function groupOf(root: ParentNode): Element {
   return group
 }
 async function fill(form: Form, day: string, month: string, year: string) {
-  await type(form.day(), day)
-  await type(form.month(), month)
-  await type(form.year(), year)
+  // userEvent.type throws on empty text, so an empty part is simply left untouched
+  if (day) await type(form.day(), day)
+  if (month) await type(form.month(), month)
+  if (year) await type(form.year(), year)
 }
 
 describe("AC15: date entry submits the Gregorian date", () => {
