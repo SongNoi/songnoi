@@ -91,14 +91,24 @@ export function OptionsControl(props: Props) {
   }
 
   const multiple = kind === "checkbox"
+  // ARIA 1.2: role=group takes no aria-required, so a required checkbox group says so in its description.
+  const requiredId = `${ids.input}-required`
+  const groupProps = multiple
+    ? {
+        role: "group",
+        "aria-describedby": required
+          ? [describedBy, requiredId].filter(Boolean).join(" ")
+          : describedBy,
+      }
+    : { role: "radiogroup", "aria-required": required }
   return (
     <>
-      <div
-        {...(multiple ? { role: "group" } : { role: "radiogroup" })}
-        aria-required={required}
-        {...shared}
-        className="sn:flex sn:flex-col sn:gap-2"
-      >
+      {multiple && required && (
+        <span id={requiredId} className="sn:sr-only">
+          {t.text("form.required")}
+        </span>
+      )}
+      <div {...shared} {...groupProps} className="sn:flex sn:flex-col sn:gap-2">
         {choices.map((choice, index) => (
           <Fragment key={choice.id}>
             <label className="sn:flex sn:items-start sn:gap-2 sn:break-words">

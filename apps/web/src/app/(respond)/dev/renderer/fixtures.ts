@@ -56,6 +56,7 @@ export const fixtures = {
         fieldId: "drinks",
         type: "checkbox",
         label: "Which drinks do you like?",
+        required: true,
         help: "Choose up to 3.",
         config: {
           options: options("Tea", "Coffee", "Water"),
@@ -75,6 +76,7 @@ export const fixtures = {
         fieldId: "files",
         type: "file",
         label: "Attach photos",
+        required: true,
         config: { maxFiles: 3 },
       },
     ],
@@ -133,6 +135,7 @@ export const fixtures = {
         fieldId: "drinks",
         type: "checkbox",
         label: "เครื่องดื่มที่ชอบ",
+        required: true,
         help: "เลือกได้ไม่เกิน 3 อย่าง",
         config: {
           options: options("ชา", "กาแฟ", "น้ำเปล่า"),
@@ -152,6 +155,7 @@ export const fixtures = {
         fieldId: "files",
         type: "file",
         label: "แนบรูปภาพ",
+        required: true,
         config: { maxFiles: 3 },
       },
     ],

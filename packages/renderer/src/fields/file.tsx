@@ -12,7 +12,7 @@ interface Row {
   id?: string
 }
 
-const MB = 1024 * 1024
+const MB = 1_000_000
 
 // Exact (case-insensitive) or `type/*` prefix; a file without a type fails a restricted field.
 const typeAllowed = (type: string, allowed: readonly string[]) =>
@@ -91,10 +91,18 @@ export const fileFieldUI = defineFieldUI(fileField, {
       <div
         role="group"
         aria-labelledby={ids.label}
-        aria-describedby={ids.describedBy}
-        aria-required={required}
+        aria-describedby={
+          required
+            ? [ids.describedBy, `${ids.input}-required`].filter(Boolean).join(" ")
+            : ids.describedBy
+        }
         aria-invalid={invalid}
       >
+        {required && (
+          <span id={`${ids.input}-required`} className="sn:sr-only">
+            {t.text("form.required")}
+          </span>
+        )}
         <input
           ref={picker}
           type="file"

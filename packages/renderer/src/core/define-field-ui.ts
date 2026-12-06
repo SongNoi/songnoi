@@ -4,7 +4,10 @@ import type { Locale, Translator } from "./texts"
 
 // The typed binding between a field definition and its React parts (spec R1; ADR 0007).
 
-/** Uploads a file for the field and resolves to its stored file ID. */
+/**
+ * Uploads a file for the field and resolves to its stored file ID. The renderer does not
+ * check the ID: it is untrusted and is validated when the form is submitted.
+ */
 export type Upload = (file: File, fieldId: string) => Promise<string>
 
 /** Input a part cannot turn into an answer; the renderer shows the matching message. */
