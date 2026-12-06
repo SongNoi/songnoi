@@ -1,8 +1,7 @@
 # 002 — Renderer: `defineFieldUI`, 9 field UIs and `<FormRenderer>`
 
 Roadmap: brief §10 MVP, ADR 0006 milestone M1 (`v0.1.0-alpha.1`), item 002 (depends on 001,
-done). Binding shape: ADR 0007. Decisions marked * were drafted by Claude from the brief and ADRs
-because the owner was unavailable; the owner confirms them at plan approval.
+done). Binding shape: ADR 0007. Decisions marked * were answered by the owner on 2026-12-06.
 
 ## Problem
 
@@ -64,9 +63,12 @@ because the owner was unavailable; the owner confirms them at plan approval.
   2. **UI texts.** The renderer package ships its own `en` and `th` texts, with a key-parity test
      like `apps/web`'s. The host can override any text. ADR 0003 says errors map to
      `apps/web/messages/{en,th}.json`, so it needs an amendment.
-  3. **Date.** Native `date` and `datetime-local` inputs. The stored value is always Gregorian; no
-     Buddhist Era typing or conversion in MVP. `datetime-local` has no offset, so the renderer
-     attaches the viewer's offset before validating (schema requires `Z` or `±HH:MM`).
+  3. **Date.** A custom date input that shows and accepts Buddhist Era years when the form
+     language is Thai, and Gregorian years otherwise. The stored value is always Gregorian
+     (BE − 543). It must meet WCAG 2.1 AA: a label, full keyboard use, a clear format hint and
+     announced errors; the plan proves this with keyboard-only and axe tests. A date-time has
+     no offset as typed, so the renderer attaches the viewer's offset before validating (schema
+     requires `Z` or `±HH:MM`).
   4. **Error timing.** Errors show on blur and on submit, then update while typing. On submit,
      focus moves to an error summary at the top that links to each invalid field.
 - Labels, help and option text are rendered as plain text, never markup (001 spec security note).
@@ -92,5 +94,5 @@ because the owner was unavailable; the owner confirms them at plan approval.
    dropdown, date, file). Do not trim silently.
 4. Brief gaps remain owner actions: brief §5 still lists 8 fields and the old one-call example,
    and ADR 0011 is Proposed.
-5. Owner to confirm the four decisions marked * (file field, UI texts plus the ADR 0003
-   amendment, date handling, error timing).
+5. Resolved 2026-12-06: the owner chose 1A, 2A, 3B, 4A (see decisions *). The ADR 0003
+   amendment for renderer-owned texts is made in the plan.
