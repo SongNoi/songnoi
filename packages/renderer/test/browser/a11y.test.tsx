@@ -312,6 +312,13 @@ describe.each(CASES)("AC23: $type Render (through <FormRenderer>)", (c) => {
         for (const el of els.flat()) {
           expect(attr(el, "aria-required")).toBeNull()
           expect(accessibleDescription(el)).toContain(marker)
+          // T041: the referenced text is hidden, so browse mode does not read "required" a second time.
+          const ids = (attr(el, "aria-describedby") ?? "").split(/\s+/).filter(Boolean)
+          const sources = ids
+            .map((id) => document.getElementById(id))
+            .filter((ref) => ref?.textContent.includes(marker))
+          expect(sources.length).toBeGreaterThan(0)
+          for (const ref of sources) expect(getComputedStyle(ref as Element).display).toBe("none")
         }
         expect(els.flat().length).toBeGreaterThan(0)
         expect(danglingIds(required.container)).toEqual([])
