@@ -2,7 +2,10 @@
 @import "tailwindcss/theme.css" layer(theme) prefix(sn);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(sn);
 
-/* No preflight (ADR 0013): the host owns resets. Controls do not inherit fonts without one. */
+/* No preflight (ADR 0013): the host owns resets. Controls do not inherit fonts without one.
+   `font: inherit` resets line-height too, so it is set after it (R16). Text is wrapped by `sn:break-words`,
+   never truncated. Colours on white: neutral-900 17.9:1, neutral-600 7.8:1, red-700 6.5:1, red-800 8.3:1 (text >= 4.5:1);
+   neutral-600 borders and the neutral-900 / red-700 focus outline are >= 3:1 (R17). */
 @layer base {
   [data-songnoi],
   [data-songnoi] :where(input, textarea, select, button) {

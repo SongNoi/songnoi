@@ -62,7 +62,7 @@ function Notice({
     <div
       tabIndex={-1}
       data-sn-notice=""
-      className="sn:rounded-md sn:border sn:border-amber-700 sn:p-3 sn:break-words sn:focus-visible:outline-2 sn:focus-visible:outline-offset-2"
+      className="sn:rounded-md sn:border sn:border-amber-700 sn:p-3 sn:break-words sn:focus-visible:outline-2 sn:focus-visible:outline-offset-2 sn:focus-visible:outline-neutral-900"
     >
       <p lang={lang} className="sn:font-medium">
         {label}
@@ -341,7 +341,7 @@ export function FormRenderer({
         <button
           type="submit"
           aria-disabled={busy}
-          className="sn:rounded-md sn:bg-neutral-900 sn:px-4 sn:py-2 sn:text-white sn:focus-visible:outline-2 sn:focus-visible:outline-offset-2"
+          className="sn:rounded-md sn:bg-neutral-900 sn:px-4 sn:py-2 sn:text-white sn:focus-visible:outline-2 sn:focus-visible:outline-offset-2 sn:focus-visible:outline-neutral-900"
         >
           {t.text(busy ? "form.submitting" : "form.submit")}
         </button>

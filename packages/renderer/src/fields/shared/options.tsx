@@ -94,7 +94,8 @@ export function OptionsControl(props: Props) {
   return (
     <>
       <div
-        {...(multiple ? { role: "group" } : { role: "radiogroup", "aria-required": required })}
+        {...(multiple ? { role: "group" } : { role: "radiogroup" })}
+        aria-required={required}
         {...shared}
         className="sn:flex sn:flex-col sn:gap-2"
       >

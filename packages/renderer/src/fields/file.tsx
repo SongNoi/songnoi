@@ -24,7 +24,7 @@ const typeAllowed = (type: string, allowed: readonly string[]) =>
 
 export const fileFieldUI = defineFieldUI(fileField, {
   Render: function FileRender(props) {
-    const { config, t, required, ids, upload, fieldId } = props
+    const { config, t, required, invalid, ids, upload, fieldId } = props
     const [rows, setRows] = useState<Row[]>([])
     const [refusals, setRefusals] = useState<string[]>([])
     const rowsRef = useRef<Row[]>([]) // latest list, for uploads that settle later
@@ -88,7 +88,13 @@ export const fileFieldUI = defineFieldUI(fileField, {
     }
 
     return (
-      <>
+      <div
+        role="group"
+        aria-labelledby={ids.label}
+        aria-describedby={ids.describedBy}
+        aria-required={required}
+        aria-invalid={invalid}
+      >
         <input
           ref={picker}
           type="file"
@@ -107,9 +113,6 @@ export const fileFieldUI = defineFieldUI(fileField, {
           ref={button}
           id={ids.input}
           type="button"
-          aria-labelledby={`${ids.label} ${ids.input}`}
-          aria-describedby={ids.describedBy}
-          aria-required={required}
           className={buttonClass}
           onBlur={() => {
             props.onBlur()
@@ -145,7 +148,7 @@ export const fileFieldUI = defineFieldUI(fileField, {
             ))}
           </ul>
         )}
-      </>
+      </div>
     )
   },
   Settings: function FileSettings(props) {

@@ -2,7 +2,8 @@
 // `sn:` is the renderer's Tailwind prefix; no truncation classes anywhere (R16).
 
 /** Visible focus indicator for any control (R17). */
-export const focusRing = "sn:focus-visible:outline-2 sn:focus-visible:outline-offset-2"
+export const focusRing =
+  "sn:focus-visible:outline-2 sn:focus-visible:outline-offset-2 sn:focus-visible:outline-neutral-900"
 
 /** Text input, textarea and select. */
 export const inputClass = `sn:w-full sn:rounded-md sn:border sn:border-neutral-600 sn:bg-white sn:px-3 sn:py-2 sn:text-neutral-900 sn:break-words ${focusRing}`

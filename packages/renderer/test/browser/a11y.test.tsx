@@ -107,6 +107,7 @@ interface Case {
 const all = (root: ParentNode, selector: string) => [...root.querySelectorAll(selector)]
 const one = (root: ParentNode, selector: string): Element[] => all(root, selector).slice(0, 1)
 const same = (els: Element[]): Alt => [els]
+const FILE_GROUP = '[role="group"], fieldset'
 const none = (): { el: Element; name: string }[] => []
 
 const CASES: Case[] = [
@@ -180,9 +181,8 @@ const CASES: Case[] = [
     config: (loc) => ({ options: loc.options, minSelections: 2, maxSelections: 3 }),
     named: (r) => one(r, '[role="group"]'),
     described: (r) => one(r, '[role="group"]'),
-    // `role="group"` has no `aria-required`; each checkbox may carry it instead.
-    required: (r) => [one(r, '[role="group"]'), all(r, 'input[type="checkbox"]')],
-    invalid: (r) => [one(r, '[role="group"]'), all(r, 'input[type="checkbox"]')],
+    required: (r) => same(one(r, '[role="group"]')),
+    invalid: (r) => same(one(r, '[role="group"]')),
     hints: (tr) => [tr.text("field.checkbox.hint_range", { min: 2, max: 3 })],
     inner: (r, _tr, loc) =>
       all(r, 'input[type="checkbox"]').map((el, i) => ({
@@ -226,12 +226,15 @@ const CASES: Case[] = [
   {
     type: "file",
     config: () => ({}),
-    named: (r) => one(r, "button"),
-    described: (r) => one(r, "button"),
-    required: (r) => same(one(r, "button")),
-    invalid: () => [], // `aria-invalid` is not valid on a button: the error is in the description
+    named: (r) => one(r, FILE_GROUP),
+    described: (r) => one(r, FILE_GROUP),
+    required: (r) => same(one(r, FILE_GROUP)),
+    invalid: (r) => same(one(r, FILE_GROUP)),
     hints: () => [],
-    inner: none,
+    inner: (r, tr) =>
+      all(r, `:is(${FILE_GROUP}) button`)
+        .slice(0, 1)
+        .map((el) => ({ el, name: tr.text("field.file.choose", { n: 1 }) })),
   },
 ]
 

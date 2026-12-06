@@ -24,7 +24,7 @@ export const ratingFieldUI = defineFieldUI(ratingField, {
             return (
               <label
                 key={choice}
-                className="sn:cursor-pointer sn:rounded-md sn:has-[:focus-visible]:outline-2 sn:has-[:focus-visible]:outline-offset-2"
+                className="sn:cursor-pointer sn:rounded-md sn:has-[:focus-visible]:outline-2 sn:has-[:focus-visible]:outline-offset-2 sn:has-[:focus-visible]:outline-neutral-900"
               >
                 <input
                   ref={index === 0 ? first : undefined}
