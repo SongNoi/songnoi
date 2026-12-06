@@ -4,6 +4,7 @@ import type {
   ChartProps,
   FieldUIBinding,
   FieldUIRegistry,
+  FormRendererProps,
   Locale,
   MessageKey,
   MessageOverrides,
@@ -15,7 +16,7 @@ import type {
 } from "../../src/api"
 
 // Pins the exact runtime export list (R6, R15). Extend it when a task adds a runtime export.
-const RUNTIME_EXPORTS: string[] = ["createFieldUIRegistry", "defineFieldUI"]
+const RUNTIME_EXPORTS: string[] = ["FormRenderer", "createFieldUIRegistry", "defineFieldUI"]
 
 describe("public API", () => {
   it("exports exactly the documented runtime names", () => {
@@ -43,7 +44,8 @@ describe("public API", () => {
       SettingsProps<Sample> | undefined,
       SettingsDraft<Sample> | undefined,
       ChartProps<Sample> | undefined,
-    ] = [undefined, undefined, undefined, undefined, undefined, undefined]
-    expect(names).toHaveLength(6)
+      FormRendererProps | undefined,
+    ] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined]
+    expect(names).toHaveLength(7)
   })
 })

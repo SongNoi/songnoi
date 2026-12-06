@@ -3,6 +3,7 @@ import { act } from "react"
 import { validateResponse, type FormSchema } from "@songnoi/schema"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { createFieldUIRegistry, FormRenderer } from "../../src/api"
+import { ErrorSummary } from "../../src/core/error-summary"
 import { createTranslator } from "../../src/core/texts"
 import { en } from "../../src/messages/en"
 import { th } from "../../src/messages/th"
@@ -168,7 +169,8 @@ describe("AC10: busy submit", () => {
       "true",
     )
 
-    await click(submitButton(container, en["form.submitting"]))
+    // A user cannot click an aria-disabled button through Playwright, but Enter in a field resubmits.
+    await click(inputOf(container, "Name"))
     await press("{Enter}")
     expect(onSubmit).toHaveBeenCalledTimes(1)
 
@@ -276,6 +278,7 @@ describe("AC9: error summary", () => {
 
   it("a link moves focus to that field's first input", async () => {
     const { container, submit } = mount(schema)
+    await type(inputOf(container, "Gamma"), "ab")
     await submit()
     await click(linkAt(focusedSummary(), 2))
     expect(document.activeElement).toBe(inputOf(container, "Delta"))
@@ -292,21 +295,32 @@ describe("AC9: error summary", () => {
 
   it("a valid submit removes the summary", async () => {
     const { container, onSubmit, submit } = mount(schema)
+    await type(inputOf(container, "Gamma"), "ab")
     await submit()
     expect(container.textContent).toContain(t.text("form.summary_title", { n: 3 }))
 
     await type(inputOf(container, "Alpha"), "a")
     await type(inputOf(container, "Delta"), "d")
+    await type(inputOf(container, "Gamma"), "c")
     await submit()
     expect(onSubmit).toHaveBeenCalledTimes(1)
     expect(container.textContent).not.toContain(t.text("form.summary_title", { n: 3 }))
     expect(container.textContent).not.toContain(t.text("form.summary_title", { n: 1 }))
   })
 
-  // A set-level issue (`answerSet`) cannot arise through the public props: the renderer builds
-  // the answer set from schema fields only (R5), so `validateResponse` never reports one for it.
-  // Left as a todo until the plan says how a test may reach it.
-  it.todo("AC9: a set-level issue appears in the summary as text without a link")
+  // A set-level issue cannot arise through the public props (R5), so render the internal summary.
+  it("AC9: a set-level issue appears in the summary as text without a link", () => {
+    const container = render(
+      <ErrorSummary
+        id="s"
+        title="1 problem"
+        items={[{ key: "set", text: "The answers are not valid" }]}
+        onSelect={noop}
+      />,
+    )
+    expect(container.textContent).toContain("The answers are not valid")
+    expect(container.querySelector("a")).toBeNull()
+  })
 })
 
 describe.each([
@@ -342,12 +356,11 @@ describe.each([
     expect(JSON.stringify(warn.mock.calls)).toContain(badType)
   })
 
-  it("does not throw or warn in production, or where there is no process global", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(noop)
-    expect(() => mount(schema)).not.toThrow() // plain browser ESM: no `process`
-    vi.stubGlobal("process", { env: { NODE_ENV: "production" } })
+  // The production half (no warning when NODE_ENV is "production") is in test/node/dev-warning.test.ts:
+  // Vite rewrites process.env.NODE_ENV in browser tests, so it cannot be flipped here.
+  it("does not throw where there is no process global", () => {
+    vi.spyOn(console, "warn").mockImplementation(noop)
     expect(() => mount(schema)).not.toThrow()
-    expect(warn).not.toHaveBeenCalled()
   })
 
   it("blocks submit, and the summary link shows the unsupported text and focuses the notice", async () => {

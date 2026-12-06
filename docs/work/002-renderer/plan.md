@@ -175,8 +175,10 @@ and resets a changed type, R20):
   group with `aria-labelledby={ids.label}`, so the accessible name equals the label text exactly
   (R17, AC23). Required is conveyed by `required` / `aria-required` on the control, or on the
   group (fieldset / radiogroup).
-- Help `<p id=help>` only when present; error `<p id=error>` inside an always-present
-  `aria-live="polite"` container. `ids.describedBy` lists only ids that have content (edge case
+- Help `<p id=help>` only when present; error `<div id=error>` (a `<p>` has UA margins that shift
+  layout on blur) inside an always-present `aria-live="polite"` container with an inline
+  `min-height` of one line (inline because the browser tests load no CSS), so an error shown on
+  mousedown-blur cannot move the submit button and swallow its click. `ids.describedBy` lists only ids that have content (edge case
   "no empty element tied").
 - Focus-out of the whole field wrapper (`relatedTarget` outside) counts as blur; `onBlur` is also
   passed to `Render` (R1).
@@ -192,7 +194,7 @@ and resets a changed type, R20):
   synthetic error (`input.unsupported` text, in the notice and the summary link) so submit stays
   blocked even when optional.
 
-State: `values: Record<fieldId, { type, value, inputError? }>`, `dirty` and `shown` sets,
+State: `values: Record<fieldId, { type, value, inputError? }>`, `status: Record<fieldId, "dirty" | "shown">` (replaces the two sets),
 `summary` (issues of the last submit), `busy`. A stored entry counts only when the schema still has
 that `fieldId` with the same `type`; the answer set is built only from schema fields and skips
 `undefined`, so stale or removed fields never reach `validateResponse` (no `unknown_field`, AC28).
