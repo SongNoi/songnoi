@@ -299,10 +299,16 @@ browser and E2E suites and builds the Docker image.
       cookie to `th` it renders Thai text with `<html lang="th">`. (R11, R24, R25, R28) —
       Proof: `apps/web/e2e/smoke.spec.ts` (sets the cookie through the switcher, then reloads),
       green in CI run 43535460879 on `main` @ `ecd531e`.
-- [ ] `docker compose up` on a clean machine reaches a healthy `web` service and
-      `curl localhost:3000/api/health` returns 200. (R29) — Not proven: CI only builds the
-      image (no `compose up`), and no recorded manual run exists. Needs a manual run or a CI
-      compose job.
+- [x] `docker compose up` on a clean machine reaches a healthy `web` service and
+      `curl localhost:3000/api/health` returns 200. (R29) — Proof: manual run on 2026-12-06
+      (Docker Compose v5.8.1, fresh volume, `.env` from `.env.example` with generated
+      secrets): `docker compose up -d --build` → postgres healthy, web applied migration
+      `20261104141718_auth` and reported `healthy` after ~10 s;
+      `curl -fsS localhost:3000/api/health` → `{"status":"ok","database":"up"}`;
+      `curl -w '%{http_code}' localhost:3000/` → `200` with `<html lang="en">` and "Welcome to
+      SongNoi"; then `docker compose down -v`. Host port 5432 was in use by another project, so
+      an override (`services.postgres.ports: !reset []`) dropped only the postgres host port
+      binding; the web service and its port 3000 were unchanged.
 - [x] `grep` shows both telemetry variables in Dockerfile, `.env.example` and CI. (R30) —
       Proof: `ci.yml` step "Telemetry stays off (Dockerfile, .env.example, CI)".
 - [x] Playwright smoke records all network requests and asserts none go to an origin other
