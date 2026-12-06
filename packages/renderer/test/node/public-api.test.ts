@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import * as api from "../../src/api"
+import * as api from "../../src/index"
 import type {
   ChartProps,
   FieldUIBinding,
@@ -16,7 +16,16 @@ import type {
 } from "../../src/api"
 
 // Pins the exact runtime export list (R6, R15). Extend it when a task adds a runtime export.
-const RUNTIME_EXPORTS: string[] = ["FormRenderer", "createFieldUIRegistry", "defineFieldUI"]
+const RUNTIME_EXPORTS: string[] = [
+  "FormRenderer",
+  "builtInFieldUIs",
+  "createFieldUIRegistry",
+  "defineFieldUI",
+  "numberFieldUI",
+  "ratingFieldUI",
+  "textFieldUI",
+  "textareaFieldUI",
+]
 
 describe("public API", () => {
   it("exports exactly the documented runtime names", () => {
