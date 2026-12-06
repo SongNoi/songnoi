@@ -1,6 +1,6 @@
 # SongNoi Constitution
 
-Version: 1.0.0 · Ratified: 2026-11-04 · Last amended: 2026-11-04
+Version: 1.0.1 · Ratified: 2026-11-04 · Last amended: 2026-12-06
 
 The constitution is the checklist every SDLC gate is evaluated against (`/spec`, `/impl-plan`,
 `/analyze`, `/converge`, `spec-reviewer`). It **derives from** `docs/project-brief.md`, which
@@ -44,8 +44,10 @@ written justification in the plan's Constitution check).
     schema code is unit-tested; DB behaviour is integration-tested against real Postgres.
 12. **Type safety — MUST.** TypeScript `strict` + `noUncheckedIndexedAccess`; no `any` without
     a comment explaining why.
-13. **Multilingual by default — MUST** (ADR 0003). No hard-coded user-facing strings: UI text
-    lives in `messages/{en,th}.json` with identical keys. Thai renders correctly (line
+13. **Multilingual by default — MUST** (ADR 0003). No hard-coded user-facing strings: every UI
+    text has an `en` and a `th` entry with identical keys, checked by a test. The app's text
+    lives in `apps/web/messages/{en,th}.json`; a published package (`@songnoi/renderer`) ships
+    its own `en`/`th` tables, which the host can override. Thai renders correctly (line
     breaking, vowel/tone marks, line height).
 14. **Server Components by default — SHOULD.** `"use client"` only for state, effects, browser
     APIs or handlers, as low in the tree as possible.

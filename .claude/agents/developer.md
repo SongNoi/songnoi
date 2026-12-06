@@ -21,7 +21,8 @@ For each task:
 2. Implement the smallest change that makes it pass, following ADR 0005: domain/application
    stay framework-free, mutations via `defineAction` with an explicit `auth`, reads via
    `queries.ts`, wiring in `composition.ts`, env via `getEnv()`, UI strings in both
-   `messages/en.json` and `messages/th.json`.
+   `messages/en.json` and `messages/th.json` (in `@songnoi/renderer`: its own `en`/`th`
+   tables, ADR 0003).
 3. Run `pnpm lint`, `pnpm typecheck` and the relevant tests (`pnpm vitest run <path>`,
    `pnpm test:integration` for DB work). Fix what you broke.
 4. Tick the task in `tasks.md`. If you had to diverge from `plan.md`, update it.

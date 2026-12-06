@@ -17,7 +17,8 @@ Run these passes in order against the diff and its `docs/work/<NNN-slug>/` artif
   transaction; applied migrations untouched.
 - Clean architecture boundaries hold; mutations are `defineAction` Server Actions; route
   handlers only on allow-listed paths (ADR 0005).
-- UI text comes from `messages/{en,th}.json`; no hard-coded user-facing strings.
+- UI text comes from `apps/web/messages/{en,th}.json`, or from a published package's own
+  `en`/`th` tables with tested key parity (ADR 0003); no hard-coded user-facing strings.
 - No in-house BI (pivot tables, custom formulas, drag-drop dashboards), no custom condition
   language (use JSON Logic).
 
