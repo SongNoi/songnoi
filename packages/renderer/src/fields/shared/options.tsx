@@ -91,7 +91,8 @@ export function OptionsControl(props: Props) {
   }
 
   const multiple = kind === "checkbox"
-  // ARIA 1.2: role=group takes no aria-required, so a required checkbox group says so in its description.
+  // ARIA 1.2: role=group takes no aria-required, so a required checkbox group says so in its description;
+  // the text is `hidden` so browse mode does not read it twice.
   const requiredId = `${ids.input}-required`
   const groupProps = multiple
     ? {
@@ -104,7 +105,7 @@ export function OptionsControl(props: Props) {
   return (
     <>
       {multiple && required && (
-        <span id={requiredId} className="sn:sr-only">
+        <span id={requiredId} hidden>
           {t.text("form.required")}
         </span>
       )}

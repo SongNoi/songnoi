@@ -137,4 +137,4 @@ answers 404 in a production build. T033 and T036 carry the US5 e2e proofs.
 
 ## Owner follow-up (2026-12-06)
 
-- [ ] T041 Announce "required" once on checkbox and file groups: the required text referenced by the group's `aria-describedby` is `hidden` (still in the description, not readable page content), so browse mode does not read it a second time; test first in `a11y.test.tsx`, then fix (proves AC: AC23) — `packages/renderer/test/browser/a11y.test.tsx`, `packages/renderer/src/fields/shared/options.tsx`, `packages/renderer/src/fields/file.tsx`
+- [x] T041 Announce "required" once on checkbox and file groups: the required text referenced by the group's `aria-describedby` is `hidden` (still in the description, not readable page content), so browse mode does not read it a second time; test first in `a11y.test.tsx`, then fix (proves AC: AC23) — `packages/renderer/test/browser/a11y.test.tsx`, `packages/renderer/src/fields/shared/options.tsx`, `packages/renderer/src/fields/file.tsx`

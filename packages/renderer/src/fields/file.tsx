@@ -99,7 +99,7 @@ export const fileFieldUI = defineFieldUI(fileField, {
         aria-invalid={invalid}
       >
         {required && (
-          <span id={`${ids.input}-required`} className="sn:sr-only">
+          <span id={`${ids.input}-required`} hidden>
             {t.text("form.required")}
           </span>
         )}
