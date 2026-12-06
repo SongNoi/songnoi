@@ -2,6 +2,8 @@ import { useRef, useState } from "react"
 import { fileField } from "@songnoi/schema"
 import { defineFieldUI } from "../api"
 import { buttonClass, focusRing } from "./shared/controls"
+import { NumericSetting } from "./shared/numeric-setting"
+import { PanelBody, TextSetting, usePanel } from "./shared/settings"
 
 interface Row {
   key: number
@@ -146,5 +148,29 @@ export const fileFieldUI = defineFieldUI(fileField, {
       </>
     )
   },
-  Settings: () => null, // filled in by the Settings task
+  Settings: function FileSettings(props) {
+    const panel = usePanel(props, ["maxFiles", "maxSize", "allowedTypes"])
+    const { t } = props
+    const types = panel.draft.allowedTypes
+    return (
+      <PanelBody panel={panel}>
+        <NumericSetting panel={panel} name="maxFiles" label="settings.max_files" />
+        <NumericSetting panel={panel} name="maxSize" label="settings.max_size" scale={1_000_000} />
+        <TextSetting
+          panel={panel}
+          name="allowedTypes"
+          label={t.text("settings.allowed_types")}
+          hint={t.text("settings.allowed_types_hint")}
+          initial={Array.isArray(types) ? types.join(", ") : ""}
+          onText={(text) => {
+            const list = text
+              .split(",")
+              .map((entry) => entry.trim())
+              .filter(Boolean)
+            panel.patch({ allowedTypes: list.length > 0 ? list : undefined })
+          }}
+        />
+      </PanelBody>
+    )
+  },
 })

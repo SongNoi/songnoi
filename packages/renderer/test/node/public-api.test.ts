@@ -4,6 +4,7 @@ import type {
   ChartProps,
   FieldUIBinding,
   FieldUIRegistry,
+  FieldSettingsProps,
   FormRendererProps,
   Locale,
   MessageKey,
@@ -17,6 +18,7 @@ import type {
 
 // Pins the exact runtime export list (R6, R15). Extend it when a task adds a runtime export.
 const RUNTIME_EXPORTS: string[] = [
+  "FieldSettings",
   "FormRenderer",
   "builtInFieldUIs",
   "checkboxFieldUI",
@@ -58,8 +60,9 @@ describe("public API", () => {
       SettingsProps<Sample> | undefined,
       SettingsDraft<Sample> | undefined,
       ChartProps<Sample> | undefined,
+      FieldSettingsProps | undefined,
       FormRendererProps | undefined,
-    ] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined]
-    expect(names).toHaveLength(7)
+    ] = [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]
+    expect(names).toHaveLength(8)
   })
 })

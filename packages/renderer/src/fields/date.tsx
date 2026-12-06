@@ -2,6 +2,7 @@ import { useState } from "react"
 import { dateField } from "@songnoi/schema"
 import { defineFieldUI } from "../api"
 import { inputClass } from "./shared/controls"
+import { CheckSetting, PanelBody, usePanel } from "./shared/settings"
 import { type DateParts, isBuddhistEra, parseDateInput } from "./shared/date-input"
 
 type Part = "day" | "month" | "year" | "hour" | "minute"
@@ -87,5 +88,17 @@ export const dateFieldUI = defineFieldUI(dateField, {
       </div>
     )
   },
-  Settings: () => null, // filled in by the Settings task
+  Settings: function DateSettings(props) {
+    const panel = usePanel(props, ["includeTime"])
+    return (
+      <PanelBody panel={panel}>
+        <CheckSetting
+          panel={panel}
+          name="includeTime"
+          label={props.t.text("settings.include_time")}
+          checked={panel.draft.includeTime === true}
+        />
+      </PanelBody>
+    )
+  },
 })

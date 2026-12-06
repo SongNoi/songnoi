@@ -17,4 +17,5 @@ export {
   type Upload,
 } from "./core/define-field-ui"
 export { createFieldUIRegistry, type FieldUIRegistry } from "./core/registry"
+export { FieldSettings, type FieldSettingsProps } from "./core/field-settings"
 export { FormRenderer, type FormRendererProps } from "./core/form-renderer"

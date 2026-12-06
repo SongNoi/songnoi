@@ -1,7 +1,10 @@
-import { Fragment, useRef } from "react"
+import { Fragment, useEffect, useId, useRef } from "react"
 import type { checkboxField, choiceField, FieldAnswer, FieldConfig } from "@songnoi/schema"
-import type { RenderProps } from "../../api"
+import { generateId } from "@songnoi/schema"
+import type { RenderProps, SettingsProps } from "../../api"
 import { buttonClass, focusRing, inputClass } from "./controls"
+import { NumericSetting } from "./numeric-setting"
+import { CheckSetting, Issues, PanelBody, TextSetting, usePanel } from "./settings"
 
 type Props = RenderProps<FieldConfig<typeof checkboxField>, FieldAnswer<typeof choiceField>> & {
   kind: "choice" | "dropdown" | "checkbox"
@@ -141,5 +144,168 @@ export function OptionsControl(props: Props) {
         </button>
       )}
     </>
+  )
+}
+
+interface Option {
+  id: string
+  label: string
+}
+
+const step = `sn:px-2 sn:py-1 ${focusRing}` // small icon button next to an option
+
+/** The `choice`, `dropdown` and `checkbox` Settings: option editor, "Other", checkbox limits (R14). */
+export function OptionsSettings(
+  props: SettingsProps<FieldConfig<typeof checkboxField>> & { limits: boolean },
+) {
+  const { t, limits } = props
+  const panel = usePanel(props, [
+    "options",
+    "allowOther",
+    "otherLabel",
+    ...(limits ? ["minSelections", "maxSelections"] : []),
+  ])
+  const base = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const focusKey = useRef<string | undefined>(undefined) // control to focus after the next render
+  // The draft is type-shaped only (R14): trust the array, not its entries.
+  const list: Option[] = Array.isArray(panel.draft.options) ? (panel.draft.options as Option[]) : []
+  const issues = panel.issuesAt("options")
+
+  useEffect(() => {
+    if (focusKey.current === undefined) return
+    const target = root.current?.querySelector<HTMLElement>(
+      `[data-focus="${CSS.escape(focusKey.current)}"]`,
+    )
+    focusKey.current = undefined
+    target?.focus()
+  })
+
+  const set = (next: Option[], focus?: string) => {
+    focusKey.current = focus
+    panel.patch({ options: next })
+  }
+  const move = (index: number, by: -1 | 1, id: string) => {
+    const to = index + by
+    const moved = list[index]
+    const other = list[to]
+    if (!moved || !other) return // first and last rows: the control is aria-disabled
+    const next = [...list]
+    next[index] = other
+    next[to] = moved
+    set(next, `${by < 0 ? "up" : "down"}:${id}`)
+  }
+
+  return (
+    <PanelBody panel={panel}>
+      <div
+        ref={root}
+        className="sn:flex sn:flex-col sn:gap-2"
+        role="group"
+        aria-label={t.text("settings.options")}
+      >
+        <ol className="sn:flex sn:flex-col sn:gap-2">
+          {list.map((option, index) => {
+            const label = option.label.trim() || t.text("settings.option_name", { n: index + 1 })
+            const rowIssues = issues.filter((issue) => issue.path[1] === index)
+            const errorId = `${base}-${option.id}-error`
+            const last = index === list.length - 1
+            return (
+              <li key={option.id} className="sn:flex sn:flex-wrap sn:items-start sn:gap-2">
+                <div className="sn:flex sn:min-w-48 sn:flex-1 sn:flex-col sn:gap-1">
+                  <input
+                    type="text"
+                    autoComplete="off"
+                    aria-label={t.text("settings.option_name", { n: index + 1 })}
+                    aria-describedby={rowIssues.length > 0 ? errorId : undefined}
+                    aria-invalid={rowIssues.length > 0 ? true : undefined}
+                    data-focus={`label:${option.id}`}
+                    value={option.label}
+                    className={inputClass}
+                    onChange={(event) => {
+                      set(list.map((o) => (o === option ? { ...o, label: event.target.value } : o)))
+                    }}
+                  />
+                  <Issues id={errorId} issues={rowIssues} t={t} />
+                </div>
+                {(
+                  [
+                    ["up", "settings.move_up", "▲", index === 0],
+                    ["down", "settings.move_down", "▼", last],
+                  ] as const
+                ).map(([key, text, glyph, edge]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-label={t.text(text, { label })}
+                    title={t.text(text, { label })}
+                    aria-disabled={edge}
+                    data-focus={`${key}:${option.id}`}
+                    className={`${buttonClass} ${step} sn:mt-0`}
+                    onClick={() => {
+                      move(index, key === "up" ? -1 : 1, option.id)
+                    }}
+                  >
+                    <span aria-hidden="true">{glyph}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  aria-label={t.text("settings.remove_option", { label })}
+                  title={t.text("settings.remove_option", { label })}
+                  className={`${buttonClass} ${step} sn:mt-0`}
+                  onClick={() => {
+                    const next = list[index + 1]
+                    set(
+                      list.filter((o) => o !== option),
+                      next ? `label:${next.id}` : "add",
+                    )
+                  }}
+                >
+                  <span aria-hidden="true">✕</span>
+                </button>
+              </li>
+            )
+          })}
+        </ol>
+        <Issues
+          id={`${base}-list-error`}
+          issues={issues.filter((i) => i.path[1] === undefined)}
+          t={t}
+        />
+        <button
+          type="button"
+          data-focus="add"
+          className={`${buttonClass} sn:self-start`}
+          onClick={() => {
+            const added = { id: generateId(), label: "" }
+            set([...list, added], `label:${added.id}`)
+          }}
+        >
+          {t.text("settings.add_option")}
+        </button>
+      </div>
+      <CheckSetting
+        panel={panel}
+        name="allowOther"
+        label={t.text("settings.allow_other")}
+        checked={panel.draft.allowOther === true}
+      />
+      <TextSetting
+        panel={panel}
+        name="otherLabel"
+        label={t.text("settings.other_label")}
+        initial={typeof panel.draft.otherLabel === "string" ? panel.draft.otherLabel : ""}
+        onText={(text) => {
+          panel.patch({ otherLabel: text === "" ? undefined : text })
+        }}
+      />
+      {limits && (
+        <NumericSetting panel={panel} name="minSelections" label="settings.min_selections" />
+      )}
+      {limits && (
+        <NumericSetting panel={panel} name="maxSelections" label="settings.max_selections" />
+      )}
+    </PanelBody>
   )
 }

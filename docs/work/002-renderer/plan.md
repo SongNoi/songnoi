@@ -92,7 +92,9 @@ src/messages/en.ts, th.ts    shipped texts (th: Record<MessageKey, string>)
 src/fields/<type>.tsx        9 bindings (ADR 0007 layout); index.ts → builtInFieldUIs
 src/fields/shared/           controls.tsx (class recipes, Icon), options.tsx (choice/dropdown/
                              checkbox parts), text.tsx (text/textarea), number-input.ts,
-                             date-input.ts, numeric-setting.tsx (Settings number control)
+                             date-input.ts, numeric-setting.tsx (Settings number control), settings.tsx
+                             (usePanel draft and block, Setting row, check and text controls);
+                             options.tsx and text.tsx also hold the option and length Settings
 src/styles.css               Tailwind entry: theme + utilities, prefix(sn), base rules for the root
 ```
 
@@ -350,8 +352,8 @@ min, max, minSelections, maxSelections, maxSize) left empty omits its key from t
 config (unset). Option panels: one row per option (label input,
 "Move up", "Move down", "Remove" buttons named with the option label), "Add option" appends
 `{ id: generateId(), label: "" }` (blank → `required` at that row until typed). Moves keep focus
-on the moved button (rows keyed by option ID); removal moves focus to the next row's label or
-"Add option". Existing IDs are never rewritten. File panel: `maxSize` entered in MB,
+on the moved button (rows keyed by option ID; the first Move up and last Move down are `aria-disabled`, not `disabled`, so focus is kept; a layout effect re-focuses after the render); removal moves focus to the next row's label or
+"Add option". Existing IDs are never rewritten. A panel holds its own draft (`usePanel` in `shared/settings.tsx`) so edits made while blocked are kept and emitted together once the bad text is fixed; `<FieldSettings>` remounts the panel (key bump) on a reset. File panel: `maxSize` entered in MB,
 `Math.round(mb * 1_000_000)` bytes out (avoids `2.3 * 1e6` float noise), shown as `bytes / 1e6`;
 `allowedTypes` as a comma-separated text input, split and trimmed, empty → key omitted.
 
@@ -457,7 +459,7 @@ next pick) → acceptable, the picked list stays; (c) **two-digit years in Grego
 - `src/core/{define-field-ui,registry,texts}.ts`, `src/core/{form-renderer,field-settings}.tsx`.
 - `src/messages/{en,th}.ts` — shipped texts.
 - `src/fields/{text,textarea,number,rating,choice,dropdown,checkbox,date,file}.tsx`,
-  `src/fields/index.ts`, `src/fields/shared/{controls,options,text,numeric-setting}.tsx`,
+  `src/fields/index.ts`, `src/fields/shared/{controls,options,text,numeric-setting,settings}.tsx`,
   `src/fields/shared/{number-input,date-input}.ts`.
 - `src/styles.css` — Tailwind entry.
 - `test/node/{dist,public-api,messages,format,number-input,date-input}.test.ts` (`dist.test.ts`

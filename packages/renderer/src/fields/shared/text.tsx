@@ -1,8 +1,10 @@
 import { useState } from "react"
 import { countGraphemes, type textField } from "@songnoi/schema"
 import type { FieldConfig } from "@songnoi/schema"
-import type { RenderProps } from "../../api"
+import type { RenderProps, SettingsProps } from "../../api"
 import { inputClass } from "./controls"
+import { NumericSetting } from "./numeric-setting"
+import { PanelBody, usePanel } from "./settings"
 
 type Props = RenderProps<FieldConfig<typeof textField>, string> & { multiline: boolean }
 
@@ -71,5 +73,16 @@ export function TextControl(props: Props) {
         </>
       )}
     </>
+  )
+}
+
+/** The `text` / `textarea` Settings: the length limits. */
+export function LengthSettings(props: SettingsProps<FieldConfig<typeof textField>>) {
+  const panel = usePanel(props, ["minLength", "maxLength"])
+  return (
+    <PanelBody panel={panel}>
+      <NumericSetting panel={panel} name="minLength" label="settings.min_length" />
+      <NumericSetting panel={panel} name="maxLength" label="settings.max_length" />
+    </PanelBody>
   )
 }

@@ -1,7 +1,9 @@
-import { useRef } from "react"
+import { useId, useRef } from "react"
 import { ratingField } from "@songnoi/schema"
 import { defineFieldUI } from "../api"
-import { buttonClass, Icon } from "./shared/controls"
+import { buttonClass, focusRing, Icon } from "./shared/controls"
+import { NumericSetting } from "./shared/numeric-setting"
+import { Issues, PanelBody, usePanel } from "./shared/settings"
 
 export const ratingFieldUI = defineFieldUI(ratingField, {
   Render: function RatingRender(props) {
@@ -61,5 +63,37 @@ export const ratingFieldUI = defineFieldUI(ratingField, {
       </>
     )
   },
-  Settings: () => null, // filled in by the Settings task
+  Settings: function RatingSettings(props) {
+    const panel = usePanel(props, ["max", "icon"])
+    const { t } = props
+    const icon = panel.draft.icon === "heart" ? "heart" : "star"
+    const group = useId()
+    const icons = panel.issuesAt("icon")
+    return (
+      <PanelBody panel={panel}>
+        <NumericSetting panel={panel} name="max" label="settings.rating_max" />
+        <fieldset
+          aria-describedby={icons.length > 0 ? `${group}-error` : undefined}
+          className="sn:flex sn:flex-col sn:gap-1"
+        >
+          <legend className="sn:font-medium">{t.text("settings.rating_icon")}</legend>
+          {(["star", "heart"] as const).map((name) => (
+            <label key={name} className="sn:flex sn:items-center sn:gap-2">
+              <input
+                type="radio"
+                name={group}
+                checked={icon === name}
+                className={`sn:size-4 ${focusRing}`}
+                onChange={() => {
+                  panel.patch({ icon: name })
+                }}
+              />
+              {t.text(`settings.icon_${name}`)}
+            </label>
+          ))}
+          <Issues id={`${group}-error`} issues={icons} t={t} />
+        </fieldset>
+      </PanelBody>
+    )
+  },
 })

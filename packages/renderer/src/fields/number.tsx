@@ -2,7 +2,9 @@ import { useState } from "react"
 import { numberField } from "@songnoi/schema"
 import { defineFieldUI } from "../api"
 import { inputClass } from "./shared/controls"
+import { NumericSetting } from "./shared/numeric-setting"
 import { parseNumberInput } from "./shared/number-input"
+import { CheckSetting, PanelBody, usePanel } from "./shared/settings"
 
 export const numberFieldUI = defineFieldUI(numberField, {
   Render: function NumberRender(props) {
@@ -33,5 +35,19 @@ export const numberFieldUI = defineFieldUI(numberField, {
       />
     )
   },
-  Settings: () => null, // filled in by the Settings task
+  Settings: function NumberSettings(props) {
+    const panel = usePanel(props, ["min", "max", "integer"])
+    return (
+      <PanelBody panel={panel}>
+        <NumericSetting panel={panel} name="min" label="settings.min" />
+        <NumericSetting panel={panel} name="max" label="settings.max" />
+        <CheckSetting
+          panel={panel}
+          name="integer"
+          label={props.t.text("settings.integer")}
+          checked={panel.draft.integer === true}
+        />
+      </PanelBody>
+    )
+  },
 })
