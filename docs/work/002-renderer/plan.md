@@ -2,8 +2,12 @@
 
 Input: [spec.md](spec.md) (20 requirements, 28 ACs, all owner decisions of 2026-12-06 settled),
 [intent.md](intent.md). Roadmap: MVP, ADR 0006 M1. Binding shape: ADR 0007. New ADR draft:
-[ADR 0013](../../adr/0013-renderer-styling-and-package-shape.md) (Proposed). Amended in this step:
-[ADR 0003](../../adr/0003-i18n.md) (renderer-owned texts, takes effect on plan approval).
+[ADR 0013](../../adr/0013-renderer-styling-and-package-shape.md) (Accepted 2026-12-06). Amended in this step:
+[ADR 0003](../../adr/0003-i18n.md) (renderer-owned texts, in effect since plan approval).
+
+Approval: owner approved this plan on 2026-12-06, including ADR 0013 (now Accepted), and accepted
+the native `<select>` clipping a very long selected option on narrow screens (Nielsen finding (a)).
+The owner also asked for constitution principle 13 to be reworded via `/constitution` within 002.
 
 `@songnoi/schema` is **not touched**. Every change to `@songnoi/renderer` gets a changeset at
 implement time (ADR 0004, R19). No Prisma, no module, no Server Action, no route handler.
@@ -399,8 +403,8 @@ locale: "de-DE" }` (the locale is a tripwire: neither `en` nor `th`). Rendering 
 | 10  | Help                     | Admin help text under the label; format hints.                                                                        |
 
 Expected findings: (a) **native `<select>` clips a very long selected option** on narrow screens
-(R16 tension) → keep native for accessibility; option list is the platform's; if the owner
-objects, long-option forms should use `choice`; (b) **file refusals are transient** (cleared on
+(R16 tension) → keep native for accessibility; option list is the platform's; **accepted by the
+owner 2026-12-06**; long-option forms can use `choice`; (b) **file refusals are transient** (cleared on
 next pick) → acceptable, the picked list stays; (c) **two-digit years in Gregorian forms** (`26`
 → year 0026) are valid by spec → the hint shows a 4-digit example.
 
@@ -449,7 +453,7 @@ file,settings,a11y}.test.tsx` (helper not a test).
 **Docs (this step)**
 
 - `docs/adr/0003-i18n.md` — amended (renderer-owned texts, `dev.*`).
-- `docs/adr/0013-renderer-styling-and-package-shape.md` — new, Proposed.
+- `docs/adr/0013-renderer-styling-and-package-shape.md` — new, Accepted on plan approval.
 
 ## Order
 

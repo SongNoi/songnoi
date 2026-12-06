@@ -1,6 +1,6 @@
 # ADR 0013 — Renderer styling, UI primitives and package shape
 
-Status: Proposed — accepted when the owner approves `002-renderer/plan.md` · Date: 2026-12-06 ·
+Status: Accepted · Date: 2026-12-06 ·
 Work item: `002-renderer` (read by `004`, `005`, `006`, `008`, the Phase 2 embed)
 
 ## Context
@@ -55,3 +55,4 @@ Component. Spec `002` intent open question 1 asks how styles reach consumers.
 ## Change log
 
 - 2026-12-06 — first version, Proposed (`002-renderer` `/impl-plan`).
+- 2026-12-06 — accepted: owner approved `002-renderer/plan.md`.
