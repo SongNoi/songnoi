@@ -1,6 +1,6 @@
 import type { ComponentType } from "react"
 import { describe, expectTypeOf, it } from "vitest"
-import { numberField, ratingField, textField, type FieldAnswer } from "@songnoi/schema"
+import { type numberField, ratingField, textField, type FieldAnswer } from "@songnoi/schema"
 import {
   defineFieldUI,
   type ChartProps,
@@ -15,10 +15,14 @@ import {
 // a `@ts-expect-error` with no error fails the typecheck too. Uses the schema's built-in
 // `ratingField` through its public export, as a plugin would.
 
-type RatingConfig = { max: number; icon: "star" | "heart" }
+interface RatingConfig {
+  max: number
+  icon: "star" | "heart"
+}
 type RatingRender = RenderProps<RatingConfig, number>
 
 const Rating: ComponentType<RatingRender> = () => null
+const TextChart: ComponentType<ChartProps<{ maxLength?: number }>> = () => null
 const RatingSettings: ComponentType<SettingsProps<RatingConfig>> = () => null
 const RatingChart: ComponentType<ChartProps<RatingConfig>> = () => null
 const TextRender: ComponentType<RenderProps<{ maxLength?: number }, string>> = () => null
@@ -73,7 +77,7 @@ describe("AC1: defineFieldUI binds parts to the field's config and answer types"
       Render: Rating,
       Settings: RatingSettings,
       // @ts-expect-error a text-config Chart does not fit the rating config
-      Chart: undefined as unknown as ComponentType<ChartProps<{ maxLength?: number }>>,
+      Chart: TextChart,
     })
   })
 
@@ -116,7 +120,7 @@ describe("AC1: RenderProps of a rating-like binding", () => {
         inputError?: "invalid" | "invalid_date" | "be_year" | "upload_pending",
       ]
     >()
-    expectTypeOf<RatingRender["onChange"]>().returns.toEqualTypeOf<void>()
+    expectTypeOf<RatingRender["onChange"]>().returns.toBeVoid()
   })
 
   it("the answer type comes from the field definition", () => {

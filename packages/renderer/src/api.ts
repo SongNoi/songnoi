@@ -6,3 +6,14 @@ export type {
   RendererMessages,
   Translator,
 } from "./core/texts"
+export {
+  type ChartProps,
+  defineFieldUI,
+  type FieldUIBinding,
+  type InputErrorKey,
+  type RenderProps,
+  type SettingsDraft,
+  type SettingsProps,
+  type Upload,
+} from "./core/define-field-ui"
+export { createFieldUIRegistry, type FieldUIRegistry } from "./core/registry"

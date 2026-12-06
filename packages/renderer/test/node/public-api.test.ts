@@ -33,7 +33,9 @@ describe("public API", () => {
   })
 
   it("exports the binding types (compile-time check)", () => {
-    type Sample = { max: number }
+    interface Sample {
+      max: number
+    }
     const names: [
       FieldUIBinding | undefined,
       FieldUIRegistry | undefined,

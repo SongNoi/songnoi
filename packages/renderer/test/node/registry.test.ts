@@ -5,7 +5,7 @@ import { createFieldUIRegistry, defineFieldUI } from "../../src/api"
 // T008 — registry tests (AC3, R2). Parts never render here, so a stub stands in for a component.
 const part = () => null
 const bind = <D extends typeof textField | typeof ratingField>(field: D) =>
-  defineFieldUI(field, { Render: part, Settings: part } as never)
+  defineFieldUI(field, { Render: part, Settings: part })
 
 describe("createFieldUIRegistry", () => {
   it("get, types and fields come from the bindings", () => {

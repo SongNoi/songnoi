@@ -144,8 +144,8 @@ interface ChartProps<C> {
 FieldDefinition`; parts are typed `ComponentType<RenderProps<FieldConfig<D>, FieldAnswer<D>>>`
   etc. as **properties** (strict variance), so a part expecting another config or answer fails to
   compile (AC1). It returns a frozen `{ field, Render, Settings, Chart? }`. The stored
-  `FieldUIBinding` type uses method signatures (as `FieldDefinition` does) so typed bindings
-  widen into a list without casts.
+  `FieldUIBinding` type stores each part as a bivariant function type (a plain `ComponentType`
+  would not widen) so typed bindings widen into a list without casts.
 - `createFieldUIRegistry(bindings)` builds `fields = createFieldRegistry(bindings.map(b =>
 b.field))` first. A repeated `type` therefore throws the schema's public `FieldDefinitionError`
   with `duplicate_field_type {type}`: the type is in `issues[].params`, the message is only the
