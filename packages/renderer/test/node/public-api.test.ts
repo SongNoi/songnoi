@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest"
+import * as api from "../../src/api"
+import type {
+  Locale,
+  MessageKey,
+  MessageOverrides,
+  RendererMessages,
+  Translator,
+} from "../../src/api"
+
+// Pins the exact runtime export list (R6, R15). Extend it when a task adds a runtime export.
+const RUNTIME_EXPORTS: string[] = []
+
+describe("public API", () => {
+  it("exports exactly the documented runtime names", () => {
+    expect(Object.keys(api).sort()).toEqual([...RUNTIME_EXPORTS].sort())
+  })
+
+  it("exports the text types (compile-time check)", () => {
+    const locale: Locale = "th"
+    const key: MessageKey = "form.submit"
+    const messages: Pick<RendererMessages, "form.submit"> = { "form.submit": "x" }
+    const overrides: MessageOverrides = { [locale]: { [key]: messages["form.submit"] } }
+    const t: Pick<Translator, "text"> = { text: () => "" }
+    expect(Object.keys(overrides)).toEqual(["th"])
+    expect(t.text(key)).toBe("")
+  })
+})
