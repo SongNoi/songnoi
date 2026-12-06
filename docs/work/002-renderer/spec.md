@@ -2,8 +2,8 @@
 
 Input: [intent.md](intent.md). Roadmap item 002 of ADR 0006 (milestone M1), depends on 001 (done).
 Binding shape: ADR 0007. Owner decisions 1–4 of intent.md were confirmed or changed on 2026-12-06
-(see `## Clarifications`). Items marked **(Claude decision)** were drafted by Claude because the
-owner was unavailable. The owner confirms them when approving the plan.
+(see `## Clarifications`). The /clarify answers and the small decisions Claude drafted were
+confirmed by the owner on 2026-12-06 and are marked as owner decisions.
 
 Terms: _binding_ = one `defineFieldUI(fieldDefinition, { Render, Settings, Chart? })` result;
 _UI registry_ = `createFieldUIRegistry([...bindings])`; _host_ = the app that mounts
@@ -121,7 +121,7 @@ Each requirement lists the stories it serves.
     form cannot be submitted. The error summary links to the notice.
 
   A bound `Render` that throws is handled the same way, for that field only; submit stays
-  blocked. **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval)**
+  blocked. **(Owner decision, 2026-12-06)**
 
 **Form rendering and validation**
 
@@ -150,7 +150,7 @@ Each requirement lists the stories it serves.
 - **R7 — Error timing and summary** (US2, US5). Owner decision 4 (2026-12-06):
   - a field's errors appear when it loses focus after the respondent changed it, and on submit.
     After that they update while the respondent types. Tabbing past an untouched field shows
-    nothing (Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval);
+    nothing (Owner decision, 2026-12-06);
   - a failed submit moves focus to an error summary at the top of the form. The summary has a
     heading with the error count and one link per invalid field, in field order, reading
     "label: message". Activating a link moves focus to that field's first input;
@@ -204,8 +204,7 @@ Each requirement lists the stories it serves.
     shown per R7 and at the field like any other error, nothing is stored or converted, and
     submit stays blocked. This is a client-only input error with its own renderer text key (R15
     parity applies), not a schema issue code. Cost: dates before 1857 CE cannot be entered in
-    Thai forms. **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan
-    approval)**
+    Thai forms. **(Owner decision, 2026-12-06)**
   - With `includeTime`, the same date entry plus a 24-hour time entry is turned into a date-time
     carrying the viewer's UTC offset for that local date and time, before validation (the schema
     requires `Z` or `±HH:MM`). The core then normalises it to a UTC instant.
@@ -234,7 +233,7 @@ Each requirement lists the stories it serves.
     controls; drag-and-drop is 004's job. A new option gets an ID from `generateId`. Existing
     option IDs never change.
   - The file panel takes `maxSize` in megabytes (1 MB = 1,000,000 bytes) and stores bytes
-    **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval)**.
+    **(Owner decision, 2026-12-06)**.
 
 | Type       | `Render` (R9–R13)                                             | `Settings` edits (R14)                                                         |
 | ---------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -286,7 +285,7 @@ Each requirement lists the stories it serves.
   - the last submitted answer set.
 
   It uses a fake in-memory uploader. The route does not exist in production builds (answers 404)
-  **(Claude decision, owner unavailable 2026-12-06; owner confirms at plan approval; intent open
+  **(Owner decision, 2026-12-06; intent open
   question 2)**.
 
 - **R19 — Publishable, self-hosted package** (US1, US5). `@songnoi/renderer`:
@@ -534,15 +533,13 @@ ADR 0006 schedules 002 in milestone M1. Chart (008), conditional logic and theme
 - Q: In a Thai form, what if the respondent types a Gregorian year (for example 2026)? → A: Years
   below 2400 BE are refused with a message telling the respondent to enter the year in BE
   (example 2569). Nothing is stored. It is a renderer message key, not a schema issue code.
-  Cost: dates before 1857 CE cannot be entered in Thai forms. Claude decision, owner unavailable
-  2026-12-06; owner confirms at plan approval. → R12, Edge cases (i18n, Limits), AC15, AC21,
+  Cost: dates before 1857 CE cannot be entered in Thai forms. Owner decision, 2026-12-06. → R12, Edge cases (i18n, Limits), AC15, AC21,
   Flag 5.
 - Q: Real screen readers cannot be proven by automated tests. → A: The automated tests
   (keyboard-only entry, announced errors, axe) are 002's exit check. A manual screen-reader pass
-  (NVDA, VoiceOver, TalkBack) is a release check for `v0.1.0-alpha.1`, not a 002 blocker. Claude
-  decision, owner unavailable 2026-12-06; owner confirms at plan approval. → Flag 5.
+  (NVDA, VoiceOver, TalkBack) is a release check for `v0.1.0-alpha.1`, not a 002 blocker. Owner
+  decision, 2026-12-06. → Flag 5.
 - Q: Confirm Claude's small decisions? → A: All four confirmed as drafted: (a) a missing binding
   shows an "unsupported field" notice and blocks submit (R3); (b) file `maxSize` is entered in
   MB, 1 MB = 1,000,000 bytes (R14); (c) the dev page answers 404 in production (R18); (d)
-  tabbing past an untouched field shows no error until submit (R7). Claude decision, owner
-  unavailable 2026-12-06; owner confirms at plan approval. → R3, R7, R14, R18.
+  tabbing past an untouched field shows no error until submit (R7). Owner decision, 2026-12-06. → R3, R7, R14, R18.

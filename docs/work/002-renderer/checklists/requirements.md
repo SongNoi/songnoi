@@ -4,8 +4,8 @@ Built-in, **author-owned** checklist for [spec.md](../spec.md): written by `/spe
 `/clarify`. `[x]` means the author's own evaluation found the item satisfied; `[ ]` items say why
 not. Reviewer-owned checklists (`/checklist`) are separate files and are never ticked here.
 
-Re-evaluated: 2026-12-06 after the clarify write-back (three answers, Claude decisions with the
-owner unavailable). Still 20 / 20 requirements and 28 acceptance criteria. The unticked items are
+Re-evaluated: 2026-12-06 after the clarify write-back (three answers, owner decisions confirmed
+2026-12-06). Still 20 / 20 requirements and 28 acceptance criteria. The unticked items are
 unchanged.
 
 Evaluated: 2026-12-06, first draft of spec.md, written after the owner answered intent decisions
@@ -34,8 +34,7 @@ Clarifications` follows `## Flags`.
 ## Requirement completeness
 
 - [x] No `[NEEDS CLARIFICATION]` markers: **0 used**. Points intent.md did not settle are marked
-      **(Claude decision, owner unavailable 2026-12-06)**, for the owner to confirm at plan
-      approval: - R3 (unsupported-field notice plus a development warning); - R12 (years below
+      **(owner decision, 2026-12-06)**: - R3 (unsupported-field notice plus a development warning); - R12 (years below
       2400 BE refused in Thai forms); - R14 (MB = 1,000,000 bytes); - R18 (dev route absent in
       production); - the R7 refinement (blur on an untouched field shows nothing); - Flag 5
       (manual screen-reader pass is a release check, not a 002 blocker).
@@ -52,7 +51,7 @@ Clarifications` follows `## Flags`.
       case the intent names: - Thai digits and grouping; - the date-time offset, plus the daylight-saving gap; - the grapheme counter, with no cutting at `maxLength`; - blank "Other" text; - `maxFiles`, `maxSize` and `allowedTypes`; - an upload that is missing, rejected or pending; - a missing UI binding and a plugin `Render` that throws; - locale and form language that differ; - a Gregorian year typed into a Thai form.
 - [x] Scope is bounded: - `Chart` (008), Builder layout and drag-and-drop (004), the server submit and locale wiring
       (005), and the real upload (006) are named seams only (R20); - label, help and required editing belong to 004; - no conditional logic or theme.
-- [x] Intent open questions handled: - 1 → plan, named in R19; - 2 → R18 (Claude decision); - 3 → not triggered, fallback in Flag 6; - 4 → Flags 2 and 3; - 5 → owner answered 2026-12-06 (Clarifications).
+- [x] Intent open questions handled: - 1 → plan, named in R19; - 2 → R18 (owner decision 2026-12-06); - 3 → not triggered, fallback in Flag 6; - 4 → Flags 2 and 3; - 5 → owner answered 2026-12-06 (Clarifications).
 
 ## Feature readiness
 
