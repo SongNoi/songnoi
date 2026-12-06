@@ -639,3 +639,5 @@ with `Render`/`Settings`/`Chart?` in `@songnoi/renderer`, ADR 0007); §10 MVP it
   `aria-describedby`; the dev-page fixtures get one required checkbox and one required file field.
   AC23 wording updated. Tasks T038–T040.
 - File size unit: the refusal message uses 1 MB = 1,000,000 bytes, matching the Settings panel (R14).
+- Result (T040): renderer browser 351 and node 176 tests pass; the web e2e `dev` project passes
+  20/20, with axe now covering the required checkbox and file groups in `en` and `th`.
