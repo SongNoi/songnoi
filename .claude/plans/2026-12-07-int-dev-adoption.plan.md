@@ -104,7 +104,7 @@ int work items or inside 004/005).
 
 ## Milestone M2: int files in place
 
-- [ ] **S5 AGENTS.md + CLAUDE.md + this plan** (M) (R4) ทดสอบแยก: `wc -c CLAUDE.md` < 2048,
+- [x] **S5 AGENTS.md + CLAUDE.md + this plan** (M) (R4) ทดสอบแยก: `wc -c CLAUDE.md` < 2048,
       doctor §0, §2, §8 Done: header, Commands + "Before Gate 2" line, brief's 6 rules, link to
       principles (D6); this plan committed under `.claude/plans/`.
 - [ ] **S6 Base files + overrides** (M) (R5) ทดสอบแยก: doctor §1 ✅ for them;
