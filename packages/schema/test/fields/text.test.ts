@@ -337,9 +337,7 @@ describe.each(TYPES)("AC6 / AC7 %s: analytics and stored values", (type) => {
     if (!result.ok) return expect.fail(`expected ok, got ${show(result)}`)
     const normalised = result.answers[FIELD_ID]
     if (typeof normalised !== "string") return expect.fail("the normalised answer is a string")
-    expect(definition.storedValues(normalised, definition.config.parse({}))).toStrictEqual([
-      "สวัสดี",
-    ])
+    expect(definition.storedValues(normalised, definition.config.parse({}))).toStrictEqual(["สวัสดี"])
   })
 })
 
