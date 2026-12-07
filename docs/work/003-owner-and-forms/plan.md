@@ -333,9 +333,9 @@ unreachable. Publish runs in this order, writing nothing until the last step:
   is `null` then too.
 - `getFormPage(ownerId, formId, placeholder)` adds:
   - `questionCount`;
-  - `versions` (newest first: `{ version, title, publishedAt }`, title from the parsed version,
+  - `versions` (newest first: `{ version, title, language, publishedAt }`, title from the parsed version,
     or the placeholder when that version cannot be read);
-  - `confirmName` and `hasVersions`;
+  - `confirmName` with `confirmLanguage` (its schema's `meta.language`, null for the placeholder) and `hasVersions`; each `versions[]` entry also carries `language` (null when unreadable), rendered as `lang` (R19, T040);
   - `publishBlocked`: `null | "draft_unreadable" | "no_questions" | "version_unreadable" |
 "no_changes"`. When several apply, the first in the publish step order above wins:
     `draft_unreadable` > `no_questions` > `version_unreadable` > `no_changes`.

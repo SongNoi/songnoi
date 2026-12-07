@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
-import { useId, useState, useTransition } from "react"
+import { useEffect, useId, useRef, useState, useTransition } from "react"
 import { publishForm } from "@/modules/forms/actions"
 import type { FormPage } from "@/modules/forms/queries"
 import type { AppError } from "@/shared/kernel/app-error"
@@ -55,10 +55,19 @@ export function PublishButton({
   const [outcome, setOutcome] = useState<Outcome | null>(null)
   const [pending, startTransition] = useTransition()
 
+  // A later rename (or other change) makes "published vN" stale (Nielsen 1), but the
+  // null -> "no_changes" change our own publish causes must keep its message.
+  const ownPublish = useRef(false)
+  useEffect(() => {
+    if (ownPublish.current) ownPublish.current = false
+    else setOutcome(null)
+  }, [blocked])
+
   function publish() {
     setOutcome(null)
     startTransition(async () => {
       const result = await publishForm({ formId })
+      ownPublish.current = result.ok
       setOutcome(
         result.ok ? { kind: "published", version: result.data.version } : failure(result.error),
       )

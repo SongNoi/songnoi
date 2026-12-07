@@ -1,7 +1,7 @@
 import "server-only"
 import { getDb } from "@/shared/infrastructure/db"
 import {
-  confirmationName,
+  confirmationSource,
   formStatus,
   publishReadiness,
   type PublishRefusal,
@@ -78,9 +78,11 @@ export interface FormPage extends Omit<FormListRow, "updatedAt"> {
   questionCount: number | null
   /** The name the delete dialog shows and the owner types (R11). */
   confirmName: string
+  /** `meta.language` of the schema `confirmName` came from; null for the placeholder (R19). */
+  confirmLanguage: string | null
   hasVersions: boolean
   /** Newest first; the placeholder title for a version that cannot be read (R16). */
-  versions: { version: number; title: string; publishedAt: Date }[]
+  versions: { version: number; title: string; language: string | null; publishedAt: Date }[]
   /** Why Publish is disabled, in publish step order (R12, R14); history is checked on publish. */
   publishBlocked: Exclude<PublishRefusal, "history"> | null
 }
@@ -105,16 +107,20 @@ export async function getFormPage(
   if (!form) return null
   const ready = publishReadiness(form.draftSchema, form.versions)
   const read = readSchema(form.draftSchema)
+  const confirm = confirmationSource(form.draftSchema, form.versions, placeholder)
   return {
     id: form.id,
     ...draftView(form.draftSchema, placeholder),
     status: statusView(form.draftSchema, form.versions[0]),
     questionCount: read.ok ? read.schema.fields.length : null,
-    confirmName: confirmationName(form.draftSchema, form.versions, placeholder),
+    confirmName: confirm.name,
+    confirmLanguage: confirm.language,
     hasVersions: form.versions.length > 0,
     versions: form.versions.map(({ version, schema, publishedAt }) => {
       const v = readSchema(schema)
-      return { version, title: v.ok ? v.schema.meta.title : placeholder, publishedAt }
+      return v.ok
+        ? { version, title: v.schema.meta.title, language: v.schema.meta.language, publishedAt }
+        : { version, title: placeholder, language: null, publishedAt }
     }),
     publishBlocked: ready.ok ? null : ready.reason,
   }

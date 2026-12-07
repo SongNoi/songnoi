@@ -49,7 +49,9 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
                 <span className="font-medium">
                   {t("form.versions.entry", { version: v.version })}
                 </span>
-                <span className="break-words">{v.title}</span>
+                <span lang={v.language ?? undefined} className="break-words">
+                  {v.title}
+                </span>
                 <LocalTime iso={v.publishedAt.toISOString()} />
               </li>
             ))}
@@ -59,7 +61,7 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
       <DeleteFormDialog
         formId={form.id}
         name={form.confirmName}
-        lang={lang}
+        lang={form.confirmLanguage ?? undefined}
         needsName={form.hasVersions}
       />
     </main>

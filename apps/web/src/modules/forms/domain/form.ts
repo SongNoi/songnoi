@@ -78,21 +78,25 @@ export function formStatus(draft: unknown, latest: StoredVersion | undefined): F
   }
 }
 
-/** R11: the draft title, else the latest readable version's title, else the placeholder. */
-export function confirmationName(
+/** R11, R19: the draft title, else the latest readable version's, else the placeholder (language null). */
+export function confirmationSource(
   draft: unknown,
   versions: readonly StoredVersion[],
   placeholder: string,
-): string {
-  const fromDraft = readSchema(draft)
-  if (fromDraft.ok) return fromDraft.schema.meta.title
+): { name: string; language: string | null } {
   const newestFirst = [...versions].sort((x, y) => y.version - x.version)
-  for (const { schema } of newestFirst) {
+  for (const schema of [draft, ...newestFirst.map((v) => v.schema)]) {
     const read = readSchema(schema)
-    if (read.ok) return read.schema.meta.title
+    if (read.ok) return { name: read.schema.meta.title, language: read.schema.meta.language }
   }
-  return placeholder
+  return { name: placeholder, language: null }
 }
+
+export const confirmationName = (
+  draft: unknown,
+  versions: readonly StoredVersion[],
+  placeholder: string,
+): string => confirmationSource(draft, versions, placeholder).name
 
 /** Every code checkVersionHistory can return; the UI has a message for each (R12). */
 export const PUBLISH_ISSUE_CODES = [
