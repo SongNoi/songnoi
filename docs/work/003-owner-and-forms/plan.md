@@ -2,7 +2,7 @@
 
 Input: [spec.md](spec.md) (19 requirements, 20 ACs, 0 open markers), [intent.md](intent.md).
 Roadmap: MVP, ADR 0006 M2 (depends on 001 and 002, both done). Binding: ADR 0010, 0009, 0012,
-0005, 0002, 0003. New ADR draft:
+0005, 0002, 0003. New ADR:
 [ADR 0014](../../adr/0014-database-enforced-owner-and-immutable-versions.md) (Accepted). Amended
 in this step through their change logs, in effect since plan approval: ADR 0002 (spec Flag 1) and
 ADR 0009 (spec Flag 4).
@@ -233,8 +233,11 @@ How the race resolves:
   reorders object keys.
 - `formStatus(draft, latest)` gives `{ kind: "draft_only" }` or
   `{ kind: "published", version, changes: boolean | null }`; `changes` is `null` when the draft
-  cannot be read (R9). A readable draft is compared with the latest version's stored data only;
-  an unreadable earlier version does not change the status (spec N1).
+  cannot be read (R9). A readable draft is compared with the latest version's stored data only.
+  "Stored data" is the raw stored JSON of that version (recursive JSON equality via `sameSchema`),
+  whether or not that version can be read; an unreadable earlier version does not change the
+  status (spec N1). Because publish stores the parsed draft (ADR 0012 decision 1), the readable
+  draft is compared as its parsed output, so the two sides have the same shape.
 - `confirmationName(draft, versions, placeholder)` follows R11's order: draft title, else the
   latest readable version's title, else the placeholder.
 - `PUBLISH_ISSUE_CODES`: every code `checkVersionHistory` can return (`field_type_changed`,
@@ -320,8 +323,9 @@ unreachable. Publish runs in this order, writing nothing until the last step:
   - `versions` (newest first: `{ version, title, publishedAt }`, title from the parsed version,
     or the placeholder when that version cannot be read);
   - `confirmName` and `hasVersions`;
-  - `publishBlocked`: `null | "draft_unreadable" | "version_unreadable" | "no_questions" |
-"no_changes"`.
+  - `publishBlocked`: `null | "draft_unreadable" | "no_questions" | "version_unreadable" |
+"no_changes"`. When several apply, the first in the publish step order above wins:
+    `draft_unreadable` > `no_questions` > `version_unreadable` > `no_changes`.
 
   It returns `null` when the form is not found, and the page calls `notFound()`.
 
@@ -507,8 +511,11 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 - `test/integration/upgrade-migration.test.ts` — AC5.
 - `test/integration/form-version-guard.test.ts` — AC3, AC9 constraint, AC17.
 - `test/integration/db-drift.test.ts` — new: `db:check` exit 0 plus `pg_catalog` objects (ADR 0014).
-- `test/integration/forms-actions.test.ts` — AC7, AC8, AC10, AC12–AC16.
-- `test/integration/forms-queries.test.ts` — AC10 list, AC11, AC16 view, AC18.
+- `test/integration/forms-actions.test.ts` — AC7, AC8, AC9, AC10, AC12–AC17.
+- `test/integration/forms-queries.test.ts` — AC10 list, AC11, AC12 status, AC14 and AC16 view
+  (`publishBlocked`), AC18.
+- `test/unit/auth-forms.test.tsx` (new component test, T016/T017) — sign-up and sign-in forms
+  show `admin.errors.generic` on a mocked `500` (R18).
 - `test/integration/auth-isolation.test.ts` — check only; expected unchanged (`TRUNCATE … CASCADE`
   already covers the new tables, and the second sign-up is still `403`).
 - `test/unit/forms-domain.test.ts` — title graphemes, `sameSchema` with reordered keys, status,
@@ -516,9 +523,10 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 - `test/unit/forms-use-cases.test.ts` — fake repository: slug retry, publish order and refusals,
   conflict.
 - `test/unit/publish-messages.test.ts` (T031) — every `PUBLISH_ISSUE_CODES` and refusal has
-  `en`/`th` text that formats with its params and shows the label.
+  `en`/`th` text that formats with its params and shows the label; exact texts of
+  `blocked.versionUnreadable` (AC14, AC19).
 - `e2e/global-setup.ts` — new (`songnoi_e2e`).
-- `e2e/admin.spec.ts` — new, serial flow (AC4, AC16 UI, AC18 UI, AC19, AC20).
+- `e2e/admin.spec.ts` — new, serial flow (AC4, AC10 UI, AC16 UI, AC18 UI, AC19, AC20).
 - `e2e/smoke.spec.ts` — locale tests run on `/sign-in` and assert only `lang` and persistence;
   the 404 test stays.
 - `playwright.config.ts` — `globalSetup`, `E2E_DATABASE_URL` (default `…/songnoi_e2e`),
@@ -585,6 +593,7 @@ and **003b forms and publish**.
 | jsonb key order makes "unpublished changes" flicker                                                                                   | `sameSchema` compares parsed values structurally; unit test with reordered keys.                                                                                                                                                                                                                                                                                                                                                                  |
 | E2E specs run in parallel against one database                                                                                        | One serial `admin.spec.ts` owns all state changes; the smoke tests assert nothing that depends on whether an owner exists.                                                                                                                                                                                                                                                                                                                        |
 | Hydration mismatch or the wrong zone for times                                                                                        | `LocalTime` formats only on the client through `useSyncExternalStore`; e2e pins `Asia/Bangkok` and checks a BE year.                                                                                                                                                                                                                                                                                                                              |
+| The auth router rejects a request with no content-type before the hooks run, so the owner check never fires (AC2 empty-body case)     | T009 decides. Fallback: enforce the owner check in a request-level guard in the auth route handler (the allow-listed route) before Better Auth parses the request.                                                                                                                                                                                                                                                                                |
 | A database owner bypasses the triggers                                                                                                | Residual and accepted in ADR 0014 (one-role self-host).                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Proof
@@ -604,10 +613,10 @@ and **003b forms and publish**.
 | AC11 | `test/integration/forms-queries.test.ts` "statuses and order" (three seeded forms; `draft_only`, `published v2`, `published v1 + changes`; `updatedAt desc`; empty list)                                                                                                                                                                                                                                                                                                                                                   |
 | AC12 | `forms-actions.test.ts` "rename" (only `meta.title` changes, stored trimmed and NFC; version titles unchanged); `forms-queries.test.ts` (T022: rename, then rename back with a padded NFD copy of the published title, status gains and then loses changes)                                                                                                                                                                                                                                                                |
 | AC13 | `forms-actions.test.ts` "delete" (never-published removed without a name; published: missing or wrong name refused; `"  <Thai title NFD>  "` accepted, form and versions gone)                                                                                                                                                                                                                                                                                                                                             |
-| AC14 | `forms-actions.test.ts` "publish refusals" (`no_questions`; `field_type_changed` with label; `version_unreadable`; 0 versions written); `test/unit/publish-messages.test.ts` (T031) renders that issue in `en` and `th` with the label                                                                                                                                                                                                                                                                                     |
+| AC14 | `forms-actions.test.ts` "publish refusals" (`no_questions`; `field_type_changed` with label; `version_unreadable`; 0 versions written); `test/unit/publish-messages.test.ts` (T031) renders that issue in `en` and `th` with the label and asserts the exact `blocked.versionUnreadable` texts; `forms-queries.test.ts` (T033) asserts `publishBlocked: "version_unreadable"` (value only)                                                                                                                                 |
 | AC15 | `forms-actions.test.ts` "publish" (v1 then v2, `publishedAt` set, `schema` equals the parsed draft, draft unchanged; two concurrent `publishForm` use-case calls with a `formVersion.create` barrier, so both reach the insert → exactly one new version, the other exactly `CONFLICT`: the barrier makes both pass the `no_changes` check before either inserts, so `no_changes` cannot occur; 5 repeats)                                                                                                                 |
 | AC16 | `forms-actions.test.ts` forced publish without changes refused, no row; `forms-queries.test.ts` `publishBlocked: "no_changes"`; `e2e/admin.spec.ts` button disabled with the reason visible                                                                                                                                                                                                                                                                                                                                |
 | AC17 | `form-version-guard.test.ts` "single DELETE rejected" (raw SQL, row still there) and "form delete cascades" (versions gone); `forms-actions.test.ts` asserts the exported actions are exactly `createForm`, `renameForm`, `deleteForm`, `publishForm`                                                                                                                                                                                                                                                                      |
 | AC18 | `forms-queries.test.ts` versions newest first with number, `publishedAt` and title, and "not published yet" as an empty list; `e2e/admin.spec.ts` time text in `Asia/Bangkok`                                                                                                                                                                                                                                                                                                                                              |
-| AC19 | `test/unit/messages-parity.test.ts`; `publish-messages.test.ts` (every `PUBLISH_ISSUE_CODES` and refusal key in `en` and `th`); `e2e/admin.spec.ts` main flow in `th`, version date shows a BE year (e.g. `2569`)                                                                                                                                                                                                                                                                                                          |
+| AC19 | `test/unit/messages-parity.test.ts`; `publish-messages.test.ts` (every `PUBLISH_ISSUE_CODES` and refusal key in `en` and `th`); `e2e/admin.spec.ts` main flow in `th`, version date shows a BE year                                                                                                                                                                                                                                                                                                                        |
 | AC20 | `e2e/admin.spec.ts` axe (`en`, `th`) on sign-up, sign-in, list, form page and open delete dialog; keyboard-only create, rename, publish and delete; focus returns to the Delete trigger after cancel                                                                                                                                                                                                                                                                                                                       |

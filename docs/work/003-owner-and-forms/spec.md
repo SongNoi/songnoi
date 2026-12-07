@@ -405,3 +405,6 @@ The answers below resolve `/analyze` findings. They are worker-decided under the
   (`th` "อ่านเวอร์ชันก่อนหน้าไม่ได้") and the server refuses it. (R9, R12, R16, AC14)
 - Q: N9 — how are password length limits counted? → A: In UTF-16 code units, as the auth library
   does, unlike titles (graphemes). (R1, Limits)
+- Q: R9 — what does "the latest version's stored data" mean? → A: The raw stored JSON of the
+  latest version, compared with the readable draft by recursive JSON equality. Whether the latest
+  version itself can be read does not matter for the list status (worker-decided). (R9, AC11)
