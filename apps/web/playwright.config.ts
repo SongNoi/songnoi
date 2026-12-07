@@ -55,7 +55,8 @@ export default defineConfig({
   webServer: [
     {
       command: "node e2e/serve.mjs",
-      url: `${baseURL}/`,
+      // Health needs no tables: the server starts before global setup migrates songnoi_e2e.
+      url: `${baseURL}/api/health`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       env: serverEnv(baseURL, PORT),
