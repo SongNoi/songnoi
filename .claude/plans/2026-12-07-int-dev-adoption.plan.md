@@ -149,7 +149,7 @@ run under `/int:*`. Lands before 004 so 004's builder forms start on RHF.
       forms; sign-in, sign-up and the respondent renderer decided in the ADR) and the zod
       resolver; `react-hook-form` + `@hookform/resolvers` in `apps/web`. Stack forms rule (D2)
       updated to match.
-- [ ] **S14 Move the 4 admin forms from 003 to RHF** (M) (R12) ทดสอบแยก: existing unit,
+- [x] **S14 Move the 4 admin forms from 003 to RHF** (M) (R12) ทดสอบแยก: existing unit,
       integration and e2e tests for those forms pass unchanged, plus one test per form for
       field errors Done: same behaviour, i18n and a11y as before; server actions unchanged.
 - [ ] **G2-M4** Gate 2
