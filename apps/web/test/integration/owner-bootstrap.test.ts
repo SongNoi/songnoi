@@ -1,7 +1,15 @@
 import { setTimeout as sleep } from "node:timers/promises"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest"
-import { ADMIN_BASE_PATH, APP_URL, OWNER, postAuth, RESPONDENT_BASE_PATH } from "./next-request"
+import {
+  ADMIN_BASE_PATH,
+  APP_URL,
+  authCookie,
+  OWNER,
+  postAuth,
+  RESPONDENT_BASE_PATH,
+  setRequest,
+} from "./next-request"
 import type { Db } from "@/shared/infrastructure/db"
 import { TEST_DATABASE_URL } from "./env"
 
@@ -231,5 +239,115 @@ describe("second sign-up with an owner present (AC2)", () => {
       password: PASSWORD,
     })
     expect(res.status, await res.clone().text()).toBe(200)
+  })
+})
+
+describe("sign-in, rate limit and sign-out (AC6, R5)", () => {
+  const SIGN_IN = `${ADMIN_BASE_PATH}/sign-in/email`
+  const wrongPassword = { email: OWNER.email, password: "wrong-password-123" }
+  const unknownEmail = { email: "nobody@example.com", password: OWNER.password }
+
+  const outcome = async (res: Response) => {
+    const body = (await res.json()) as { code?: string; message?: string }
+    return { status: res.status, code: body.code, message: body.message }
+  }
+
+  /** The URL a Next.js `redirect()` error points to (digest `NEXT_REDIRECT;type;url;status;`). */
+  async function redirectTarget(promise: Promise<unknown>) {
+    const error = await promise.then(
+      () => null,
+      (e: unknown) => e,
+    )
+    const digest = (error as { digest?: unknown } | null)?.digest
+    expect(typeof digest, `expected a redirect, got ${String(error)}`).toBe("string")
+    expect(digest as string).toMatch(/^NEXT_REDIRECT;/)
+    return (digest as string).split(";").slice(2, -2).join(";")
+  }
+
+  beforeAll(async () => {
+    armBarrier(0)
+    failAccountCreate = false
+    await truncate()
+    const res = await postAuth(adminAuth.handler, SIGN_UP, OWNER)
+    expect(res.status, await res.clone().text()).toBe(200)
+  })
+
+  it("AC6: an unknown email and a wrong password give the same status, code and message", async () => {
+    const wrong = await outcome(await postAuth(adminAuth.handler, SIGN_IN, wrongPassword))
+    const unknown = await outcome(await postAuth(adminAuth.handler, SIGN_IN, unknownEmail))
+    expect(wrong.status).toBe(401)
+    expect(wrong.code).toEqual(expect.any(String))
+    expect(wrong.message).toEqual(expect.any(String))
+    expect(unknown).toEqual(wrong)
+    // Control: the right credentials do sign in.
+    expect((await postAuth(adminAuth.handler, SIGN_IN, OWNER)).status).toBe(200)
+  })
+
+  it("AC6: with rateLimit on, the 4th sign-in in 10 s from one x-forwarded-for gives 429", async () => {
+    const limited = createAdminAuth(
+      db as unknown as Db,
+      {
+        APP_URL,
+        ADMIN_AUTH_SECRET: "a".repeat(40),
+      },
+      { rateLimit: true },
+    )
+    const from = (ip: string) => ({ "x-forwarded-for": ip })
+    for (let i = 1; i <= 3; i++) {
+      const res = await postAuth(limited.handler, SIGN_IN, wrongPassword, from("203.0.113.7"))
+      expect(res.status, `attempt ${i}`).toBe(401)
+    }
+    const fourth = await postAuth(limited.handler, SIGN_IN, wrongPassword, from("203.0.113.7"))
+    expect(fourth.status).toBe(429)
+    // The sign-in form shows "wait N s" from this header (R5).
+    expect(Number(fourth.headers.get("X-Retry-After"))).toBeGreaterThan(0)
+    // The bucket is per client address: another one is not limited.
+    const other = await postAuth(limited.handler, SIGN_IN, wrongPassword, from("203.0.113.8"))
+    expect(other.status).toBe(401)
+  })
+
+  it("AC6: signOut ends the admin session; requireAdminPage() then redirects to /sign-in", async () => {
+    const { getAdminAuth } = await import("@/modules/auth/admin/instance")
+    const { signOut } = await import("@/modules/owner/actions")
+    const { requireAdminPage } = await import("@/app/(admin)/require-admin-page")
+    // A cookie signed with the app's own secret, as a browser would hold it.
+    const cookie = await authCookie(getAdminAuth().handler, SIGN_IN, OWNER)
+
+    setRequest({ cookie })
+    const session = await requireAdminPage()
+    expect(session.user.email).toBe(OWNER.email)
+
+    const result = await signOut(undefined)
+    expect(result.ok, JSON.stringify(result)).toBe(true)
+    expect(await getAdminAuth().api.getSession({ headers: new Headers({ cookie }) })).toBeNull()
+
+    setRequest({ cookie })
+    expect(await redirectTarget(requireAdminPage())).toBe("/sign-in")
+  })
+
+  it("AC6 (cross-world): signOut with only a respondent session is refused and ends nothing", async () => {
+    const { getAdminAuth } = await import("@/modules/auth/admin/instance")
+    const { signOut } = await import("@/modules/owner/actions")
+    const adminCookie = await authCookie(getAdminAuth().handler, SIGN_IN, OWNER)
+    const respondentCookie = await authCookie(
+      respondentAuth.handler,
+      `${RESPONDENT_BASE_PATH}/sign-up/email`,
+      { name: "Respondent", email: "signout-respondent@example.com", password: PASSWORD },
+    )
+
+    setRequest({ cookie: respondentCookie })
+    const result = await signOut(undefined)
+    expect(result).toMatchObject({ ok: false, error: { code: "UNAUTHORIZED" } })
+    const still = await getAdminAuth().api.getSession({
+      headers: new Headers({ cookie: adminCookie }),
+    })
+    expect(still?.user.email).toBe(OWNER.email)
+  })
+
+  it("AC6: with no session and no owner yet, requireAdminPage() redirects to /sign-up", async () => {
+    const { requireAdminPage } = await import("@/app/(admin)/require-admin-page")
+    await truncate()
+    setRequest({ cookie: "" })
+    expect(await redirectTarget(requireAdminPage())).toBe("/sign-up")
   })
 })
