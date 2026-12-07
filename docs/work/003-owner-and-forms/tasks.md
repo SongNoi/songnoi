@@ -2,8 +2,8 @@
 
 Inputs: [spec.md](./spec.md) (US1–US3, R1–R19, AC1–AC20), [plan.md](./plan.md) (approved
 2026-12-07; ADR 0014 Accepted, ADR 0002 and 0009 amended). Paths are relative to the repo root;
-`W` = `apps/web`. 39 tasks (limit 40, ADR 0006), so the plan's 003a/003b slice fallback is not
-needed. There is one task of slack. `@songnoi/schema` and `@songnoi/renderer` are not touched, so
+`W` = `apps/web`. 39 planned tasks (limit 40, ADR 0006), plus T040 from `/converge` and T041–T042
+from review 1 (review fixes, as in `002`), so the plan's 003a/003b slice fallback is not needed. `@songnoi/schema` and `@songnoi/renderer` are not touched, so
 there is no changeset.
 
 Conventions for every task:
@@ -129,3 +129,8 @@ publish v2; a draft with no questions or a type change is refused; the version l
 ## Convergence 1
 
 - [x] T040 Give each version title on the form page, and the delete-dialog name when the draft cannot be read, the `lang` of the schema it came from (R19, WCAG 2.1 SC 3.1.2): carry `language` (null for the placeholder) in `getFormPage().versions` and next to `confirmName`, and extend T033's query test to assert it (the rendered `lang` attributes come straight from these fields; the e2e dialog check was not extended). Also reset the publish outcome message when the `blocked` reason changes, so "published vN" does not stay after a later rename (Nielsen 1) — `W/src/modules/forms/queries.ts`, `W/src/modules/forms/domain/form.ts`, `W/src/app/(admin)/(signed-in)/forms/[formId]/page.tsx`, `W/src/app/(admin)/(signed-in)/forms/[formId]/delete-form-dialog.tsx`, `W/src/app/(admin)/(signed-in)/forms/[formId]/publish-button.tsx`, `W/test/integration/forms-queries.test.ts`
+
+## Review 1 (spec-reviewer, 2026-12-07)
+
+- [ ] T041 Stop spoofed `X-Forwarded-For` from bypassing the admin sign-in/sign-up rate limit (R5, AC6; review Important 1). Failing test first: a sequence of sign-ins that changes `x-forwarded-for` on every request still gets `429` by default. Fix: by default the admin instance ignores client-supplied forwarding headers, so all clients share one bucket (plan decision 4's fallback); per-client keys from the forwarded header only when an opt-in env setting says a trusted proxy overwrites it (documented in `.env.example`; e2e opts in, since its per-context header stands in for such a proxy). Check how Better Auth keys the limiter when no IP is known, so the default never disables limiting. Update plan.md decision 4 / Risks and ADR 0014 or the env docs as needed — `W/src/modules/auth/admin/instance.ts`, `W/src/env.ts`, `.env.example`, `W/playwright.config.ts`, `W/test/integration/owner-bootstrap.test.ts`
+- [ ] T042 Close the delete/publish race (R11; review Nit 1): when `deleteForm` decided no typed name is needed, the delete matches only a form that still has no versions, and a form that gained a version meanwhile is refused as needing the typed name. Failing test first — `W/src/modules/forms/infrastructure/prisma-form-repository.ts`, `W/src/modules/forms/application/forms.ts`, `W/test/integration/forms-actions.test.ts`
