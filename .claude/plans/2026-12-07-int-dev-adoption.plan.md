@@ -116,7 +116,7 @@ int work items or inside 004/005).
       glob misses `apps/web/prisma/`.
 - [x] **S7 Stack rules** (S) (R6) ทดสอบแยก: the forms rule loads when editing
       `apps/web/src/**/x-form.tsx` Done: per D2.
-- [ ] **S8 DESIGN.md** (S) (R7) ทดสอบแยก: doctor §1 no longer lists it.
+- [x] **S8 DESIGN.md** (S) (R7) ทดสอบแยก: doctor §1 no longer lists it.
 - [ ] **S9 Principles** (S) (R8) ทดสอบแยก: every `constitution §n` cite in code still resolves
       (`git grep -n 'constitution'`) Done: per D6.
 - [ ] **G2-M2** Gate 2

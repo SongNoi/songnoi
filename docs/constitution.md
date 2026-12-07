@@ -1,11 +1,13 @@
 # SongNoi Constitution
 
-Version: 1.0.1 · Ratified: 2026-11-04 · Last amended: 2026-12-06
+Version: 2.0.0 · Ratified: 2026-11-04 · Last amended: 2026-12-07
 
-The constitution is the checklist every SDLC gate is evaluated against (`/spec`, `/impl-plan`,
-`/analyze`, `/converge`, `spec-reviewer`). It **derives from** `docs/project-brief.md`, which
-stays the source of truth: if they ever disagree, the brief wins and this file is amended with
-`/constitution`. Engineering principles cite the ADR that decided them.
+SongNoi's product and engineering principles. The process lives in `.claude/rules/int.md`
+(int-dev's process constitution); an override line there makes every Constitution check
+(`/int:plan`, `/int:analyze`) and every review cover the principles below too. They **derive
+from** `docs/project-brief.md`, which stays the source of truth: if they ever disagree, the brief
+wins and this file is amended. Engineering principles cite the ADR that decided them. Code and
+docs cite them by number ("constitution §3"), so numbers never change or get reused.
 
 Each principle is **MUST** (a violation blocks the gate) or **SHOULD** (a violation needs a
 written justification in the plan's Constitution check).
@@ -25,7 +27,7 @@ written justification in the plan's Constitution check).
    custom formulas or drag-drop dashboards. Hand off to external BI tools.
 6. **No custom condition language — MUST.** Conditional logic uses JSON Logic.
 7. **Small scope that actually works — MUST.** Reach usable before adding breadth. Never build
-   from a later roadmap phase than the spec states (brief §10).
+   from a later roadmap phase than the plan states (brief §10).
 8. **Response integrity — MUST.** `Response` references `FormVersion`; published versions are
    immutable; `Response` + `Answer` are written in one transaction; applied migrations are
    never edited (brief §6).
@@ -54,19 +56,16 @@ written justification in the plan's Constitution check).
 15. **Accessible and usable UI — SHOULD.** Check UI changes against Nielsen's 10 heuristics
     and WCAG 2.1 AA; list violations with a fix.
 
-## III. Process principles
+## III. Process
 
-16. **Spec-driven — MUST.** Features go through the SDLC in `docs/work/README.md`; code starts
-    only after the owner approves the plan and `/analyze` is clean.
-17. **Independent review — MUST.** The author never self-approves: `spec-reviewer` reviews,
-    reviewer-owned checklists are ticked only by a reviewer.
-18. **Artifacts stay true — MUST.** If the build diverges, update `plan.md` / `tasks.md` in the
-    same commit. English for code, docs and commits; Conventional Commits.
+Former principles 16-18 (spec-driven SDLC, `spec-reviewer`, `plan.md`/`tasks.md` in sync) are
+retired: the process is int-dev's (`.claude/rules/int.md`, `AGENTS.md`). Their numbers are not
+reused.
 
 ## Governance
 
-- Amend only through `/constitution`, which bumps the version (MAJOR: a principle removed or
-  redefined; MINOR: a principle added; PATCH: wording) and lists every skill, agent, template
-  or doc that must change to stay in sync.
+- Amend by a pull request the owner approves and merges. Bump the version (MAJOR: a principle
+  removed or redefined; MINOR: a principle added; PATCH: wording) and update every rule, doc or
+  check that cites the changed principle.
 - A change to a product principle (section I) needs a matching change in the brief first; the
   owner makes it, Claude never edits the brief.
