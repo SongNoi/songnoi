@@ -1,14 +1,16 @@
 # Review checklist
 
-Run these passes in order against the diff and its `docs/work/<NNN-slug>/` artifacts
-(`spec.md`, `plan.md`, `tasks.md`) and `docs/constitution.md`.
+Product passes for SongNoi. `/code-review` runs them on top of int's review checklist (override
+in `.claude/rules/int.md`), against the diff, its plan in `.claude/plans/` (and PRD in
+`.claude/prds/`, if any) and `docs/constitution.md`.
 
 ## 1. Acceptance criteria
 
-- Every `- [ ]` item in spec.md is implemented **and** proven by a test or check named in plan.md.
+- Every R# of the plan (and every acceptance criterion of the PRD) is implemented **and** proven
+  by the story's isolated test.
 - Bug fixes include a failing-first test that was not edited by the fix.
-- Every `[x]` task in tasks.md is actually done in the diff.
-- No work from a later roadmap phase than the spec states.
+- Every `[x]` story in the plan is actually done in the diff.
+- No work from a later roadmap phase than the plan's Intent states.
 
 ## 2. Constitution and brief violations (`docs/constitution.md`, brief §2, §6, §11)
 

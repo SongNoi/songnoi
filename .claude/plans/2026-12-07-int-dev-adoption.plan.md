@@ -123,7 +123,7 @@ int work items or inside 004/005).
 
 ## Milestone M3: retire the songnoi SDLC
 
-- [ ] **S10 Remove skills, agents, hook** (M) (R9) ทดสอบแยก: `ls .claude/skills .claude/agents`
+- [x] **S10 Remove skills, agents, hook** (M) (R9) ทดสอบแยก: `ls .claude/skills .claude/agents`
       shows only int files; `git grep scoped-write-guard` empty Done: 11 skills, 8 agents
       (or per D4), `scoped-write-guard.mjs` gone.
 - [ ] **S11 History + ADR** (M) (R10) ทดสอบแยก: links from ADRs and code comments to

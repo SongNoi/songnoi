@@ -1,6 +1,7 @@
 # ADR 0006 — Delivery roadmap and work-item slicing
 
-Status: Accepted · Date: 2026-11-04 · Work item: — (planning, precedes `001`)
+Status: Accepted · Date: 2026-11-04 · Work item: — (planning, precedes `001`) · Slicing rule 2
+(one item = one `docs/work/NNN-slug/`) superseded by [ADR 0015](0015-adopt-int-dev-process.md)
 
 ## Context
 

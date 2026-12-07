@@ -10,9 +10,18 @@ Thanks for helping! SongNoi is small on purpose: we prefer a few features that r
 
 ## Workflow
 
-Every feature lives in `docs/work/<NNN-slug>/` and passes three gates before code:
-`intent.md` → `spec.md` (states the roadmap phase) → `plan.md`. See
-[`docs/work/README.md`](docs/work/README.md). Small chores can skip straight to a commit.
+SongNoi follows the [int-dev](https://github.com/iNT-Mahidol/int-dev) process (ADR 0015): every
+change runs `/int:intent → /int:clarify → /int:plan → /int:analyze → Gate 1 → /int:build →
+/int:converge → /int:verify → Gate 2 → /int:pr`; small changes (size S) skip the plan. Each
+change has one plan file in `.claude/plans/<YYYY-MM-DD>-<slug>.plan.md` (L or unclear changes
+also get a PRD in `.claude/prds/`). The plan's Intent states the roadmap phase (ADR 0006). The
+rules are in [`AGENTS.md`](AGENTS.md) and [`.claude/rules/int.md`](.claude/rules/int.md); the
+product principles every plan and review checks are in [`docs/constitution.md`](docs/constitution.md).
+
+Plans and PRDs are written in English, but copy the Thai template headings and markers the int
+tools read verbatim (`สถานะ:`, `draft`/`approved`/`done`, `Analyze: สะอาด`, `ครบ`, `## Intent`,
+`## Clarify`, `## Requirements`, `## Converge`). Finished work items `docs/work/000-003` are
+frozen history.
 
 Bug fixes start with a failing test that reproduces the bug; the fix must not edit that test.
 
@@ -27,7 +36,8 @@ docker compose up -d postgres
 ## Before you push
 
 ```bash
-pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration
+pnpm check:all && pnpm test && pnpm build      # the pre-push hook runs these too
+pnpm test:integration && pnpm --filter @songnoi/web e2e   # before Gate 2
 ```
 
 ## Commits and releases
