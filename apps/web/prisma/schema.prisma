@@ -1,5 +1,6 @@
 // SongNoi database schema. Rules: .claude/rules/db.md and brief §6.
-// Form, FormVersion, Response and Answer arrive with their own work items.
+// Response and Answer arrive with their own work items. CHECK constraints and triggers that
+// Prisma cannot model live in prisma/migrations/*_owner_and_forms/migration.sql (ADR 0014).
 
 generator client {
   provider     = "prisma-client"
@@ -23,6 +24,9 @@ model AdminUser {
   updatedAt     DateTime       @updatedAt
   sessions      AdminSession[]
   accounts      AdminAccount[]
+  /// MVP: every admin is the owner. UNIQUE here + CHECK ("isOwner") in SQL = one admin (ADR 0014).
+  isOwner       Boolean        @unique @default(true)
+  workspace     Workspace?
 
   @@map("admin_user")
 }
@@ -72,6 +76,50 @@ model AdminVerification {
 
   @@index([identifier])
   @@map("admin_verification")
+}
+
+// ── Workspace and forms (spec 003) ──
+
+/// Created only by the admin_user insert trigger (ADR 0014); one per owner.
+model Workspace {
+  id        String    @id
+  ownerId   String    @unique
+  owner     AdminUser @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt DateTime  @default(now())
+  forms     Form[]
+
+  @@map("workspace")
+}
+
+model Form {
+  id          String        @id @default(cuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  /// generateId(), never changed in MVP (R7).
+  slug        String        @unique
+  /// Read only through parseFormSchema (R8).
+  draftSchema Json
+  createdAt   DateTime      @default(now())
+  /// Set by rename and by publish (R9).
+  updatedAt   DateTime      @updatedAt
+  versions    FormVersion[]
+
+  @@map("form")
+}
+
+/// Append-only: a trigger rejects UPDATE, and DELETE unless the form is gone (ADR 0014).
+model FormVersion {
+  id          String   @id @default(cuid())
+  formId      String
+  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  version     Int
+  /// The parsed draft at publish time (ADR 0012 decision 1).
+  schema      Json
+  publishedAt DateTime @default(now())
+
+  /// R13: no duplicate version number under concurrency.
+  @@unique([formId, version])
+  @@map("form_version")
 }
 
 // ── Respondent world (people answering forms) — Better Auth instance `respondentAuth` ──
