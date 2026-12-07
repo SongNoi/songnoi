@@ -20,16 +20,16 @@ apply. This profile describes what the code does today; change the code and this
 
 Tailwind's default palette, no custom tokens yet. On white:
 
-| Use                      | Class                         | Contrast   |
-| ------------------------ | ----------------------------- | ---------- |
-| Text                     | `neutral-900`                 | 17.9:1     |
-| Secondary text, hints    | `neutral-600` / `neutral-700` | 7.8:1+     |
-| Borders of inputs        | `neutral-600`                 | ≥ 3:1      |
-| Subtle borders, dividers | `neutral-200`–`neutral-400`   | decorative |
-| Error text, error border | `red-700` / `red-800`         | 6.5:1+     |
-| Success text             | `green-800`                   |            |
-| Warning border           | `amber-300` / `amber-700`     |            |
-| Primary button           | `bg-neutral-900` + white      |            |
+| Use                      | Class                                       | Contrast                 |
+| ------------------------ | ------------------------------------------- | ------------------------ |
+| Text                     | `neutral-900`                               | 17.9:1                   |
+| Secondary text, hints    | `neutral-600` / `neutral-700`               | 7.8:1+                   |
+| Borders of inputs        | renderer `neutral-600`; admin `neutral-400` | ≥ 3:1; admin 2.6:1 (gap) |
+| Subtle borders, dividers | `neutral-200`–`neutral-400`                 | decorative               |
+| Error text, error border | `red-700` / `red-800`                       | 6.5:1+                   |
+| Success text             | `green-800`                                 |                          |
+| Warning border           | `amber-300` / `amber-700`                   |                          |
+| Primary button           | `bg-neutral-900` + white                    |                          |
 
 Text needs ≥ 4.5:1 and borders and focus outlines ≥ 3:1 (WCAG 2.1 AA).
 
@@ -61,7 +61,8 @@ Tailwind's default spacing scale. Inputs `px-3 py-2`, small buttons `px-3 py-1`,
 
 All text comes from `apps/web/messages/{en,th}.json` or the renderer's own `en`/`th` tables
 (ADR 0003). Thai follows `.claude/rules/ux-writing.md`; English is plain and short. Errors
-say what is wrong and how to fix it, shown under the field and in an error summary.
+say what is wrong and how to fix it, shown under the field (the renderer also lists them in an
+error summary).
 
 ## ไอคอน
 
@@ -71,8 +72,11 @@ or is `aria-hidden` next to visible text.
 
 ## สถานะและการตอบสนอง
 
-- Focus: visible outline on every control (`focusRing`, `neutral-900`; the error summary uses `red-700`).
-- Invalid: `aria-invalid`, red border and message, focus moves to the error summary.
+- Focus: visible outline on every control. Renderer: `focusRing` (`neutral-900`; its error summary
+  uses `red-700`). Admin app: the browser's default focus outline.
+- Invalid: `aria-invalid`, red border and message; in the renderer focus moves to the error summary.
+- Known gap: admin input borders (`neutral-400`, 2.6:1) are below 3:1; use `neutral-600` when an
+  admin form is touched (M4 moves the admin forms).
 - Pending: submit button disabled while the action runs.
 - Native controls (e.g. `select`) keep the browser's own look.
 

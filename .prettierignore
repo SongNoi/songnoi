@@ -12,6 +12,7 @@ docs/project-brief.md
 apps/web/src/app/_fonts/OFL.txt
 # int-dev template files stay byte-exact so /int:init overwrite=unchanged can upgrade them
 docs/lessons/README.md
+CLAUDE.md
 .claude/rules/int.md
 .claude/rules/agents.md
 .claude/rules/ux-writing.md

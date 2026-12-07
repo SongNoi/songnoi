@@ -78,6 +78,7 @@ Plan (story + Check, รอ Gate 1) → TDD (test ที่ fail ก่อน �
 - ตรงกับ Requirements ของ plan, ไม่มีงานนอกขอบเขต, ไม่มี secret หรือข้อมูลส่วนบุคคลใน log
 > override: Also run the product passes in `REVIEW.md` (brief and constitution principles, the two auth worlds, self-host); breaking a MUST principle is Important.
 - โค้ดทำตาม rule ใน `.claude/rules/stack/` ที่ `paths:` ตรงกับไฟล์ที่แก้ (เช่นฟอร์มตาม `react-hook-form.md`)
+> override: `stack: none`: SongNoi's stack rules are `.claude/rules/forms.md` and `.claude/rules/prisma.md` (project-owned, `apps/web/` paths), plus `architecture.md`, `db.md`, `schema.md` and `ui.md`; review against the ones whose `paths:` match.
 - Important คือสิ่งที่ทำให้ระบบพัง ข้อมูลรั่ว หรือผิดนโยบาย เรื่องชื่อและสไตล์เป็น Nit
 - โค้ดที่แก้มี test ครอบ 80% ขึ้นไป วัดไม่ได้ (เช่น SCSS, ข้อความ) ให้เขียน "ไม่ได้วัด" พร้อมเหตุผล ห้ามเขียน test หลอก
 

@@ -2,7 +2,7 @@
 paths:
   - "apps/web/src/**/*-form.tsx"
   - "apps/web/src/**/*-form-dialog.tsx"
-  - "apps/web/test/**/*-form.test.tsx"
+  - "apps/web/test/**/*form*.test.tsx"
   - "apps/web/src/**/application/validation/**"
 ---
 # ฟอร์ม: React Hook Form + Zod + Server Action
@@ -62,7 +62,7 @@ paths:
 - ช่องที่ผิด `aria-invalid="true"` และ `aria-describedby` ชี้ `id` ของข้อความ error ใต้ช่อง (รวม helper text ถ้ามี)
 - submit แล้วผิด โฟกัสไปช่องแรกที่ผิด (`shouldFocusError` ค่าเริ่มต้นของ RHF ห้ามปิด) error จาก server ทำตามหัวข้อ error จาก server
 - ข้อความ error ภาษาไทยเขียนใน schema ทุกข้อ บอกว่าผิดอะไรและแก้อย่างไรตาม `.claude/rules/ux-writing.md` ห้ามปล่อยข้อความเริ่มต้นภาษาอังกฤษของ Zod
-> override: i18n wins (ADR 0003): schemas return message keys, and the text comes from `apps/web/messages/{en,th}.json` (e.g. `titleErrorKey`), never Thai or English literals in the schema; tests check the shown text in both locales where it matters.
+> override: i18n wins (ADR 0003): schemas return message keys, and the text comes from `apps/web/messages/{en,th}.json`, never Thai or English literals in the schema; tests check the shown text in both locales where it matters.
 
 ## ทดสอบ
 - `@testing-library/react` + `@testing-library/user-event` บน DOM จำลอง (dependency สำหรับ test เพิ่มได้โดยไม่ต้องมี ADR) ใช้ได้ทั้ง Vitest (`environment: "jsdom"`) และ node:test (`global-jsdom`) assert ด้วย `expect` ของ runner หรือ `node:assert` ไม่ต้องพึ่ง jest-dom

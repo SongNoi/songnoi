@@ -40,7 +40,8 @@ Non-negotiable design rules (brief §2):
 Conventions: TypeScript `strict`, no `any` without a comment explaining why. English for code,
 comments, docs and commit messages; Conventional Commits. Plan and PRD bodies are English, but
 the Thai headings and markers the int tools read stay verbatim. Bugs: commit a failing test
-first, then fix without editing it. Path-scoped rules live in `.claude/rules/`.
+first, then fix without editing it. Path-scoped rules live in `.claude/rules/`; with `stack: none` the stack rules are
+`.claude/rules/forms.md` and `.claude/rules/prisma.md` (there is no `.claude/rules/stack/`).
 
 ## Things Claude gets wrong
 
