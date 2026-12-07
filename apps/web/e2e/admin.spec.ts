@@ -1,6 +1,10 @@
 import AxeBuilder from "@axe-core/playwright"
 import type { Locator, Page } from "@playwright/test"
+import { PrismaPg } from "@prisma/adapter-pg"
+import { CURRENT_SCHEMA_VERSION } from "@songnoi/schema"
 import en from "../messages/en.json" with { type: "json" }
+import th from "../messages/th.json" with { type: "json" }
+import { PrismaClient } from "../src/shared/infrastructure/generated/prisma/client"
 import { expect, test } from "./fixtures"
 import { trackThirdPartyRequests } from "./same-origin"
 
@@ -10,12 +14,15 @@ import { trackThirdPartyRequests } from "./same-origin"
 // most 3 auth posts.
 test.describe.configure({ mode: "serial" })
 
-/** An `en` message by dotted key; a missing key fails loudly with its path. */
-function msg(key: string): string {
+/** A message by dotted key (`en` by default); a missing key fails loudly with its path. */
+function msg(key: string, locale: "en" | "th" = "en"): string {
   const found = key
     .split(".")
-    .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], en)
-  if (typeof found !== "string") throw new Error(`Missing en message: ${key}`)
+    .reduce<unknown>(
+      (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+      locale === "en" ? en : th,
+    )
+  if (typeof found !== "string") throw new Error(`Missing ${locale} message: ${key}`)
   return found
 }
 
@@ -44,6 +51,8 @@ async function expectFieldError(page: Page, field: Locator) {
 }
 
 async function expectNoAxeViolations(page: Page) {
+  // A locale switch re-renders the page; wait for the head to settle before scanning.
+  await expect(page).toHaveTitle(/\S/)
   const { violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
     .analyze()
@@ -131,4 +140,160 @@ test("T014 AC4: onboarding — sign up with client-side checks, sign out, sign i
   await expect(page).toHaveURL(/\/sign-in$/)
   expect(signUpPosts, "no sign-up after the owner exists").toBe(1)
   expect(offenders, "third-party requests").toEqual([])
+})
+
+// ── T023: after onboarding (signed-in admin pages) ──
+
+type Locale = "en" | "th"
+
+async function switchLocale(page: Page, from: Locale, to: Locale) {
+  await page.getByRole("combobox", { name: msg("common.language", from) }).selectOption(to)
+  await expect(page.locator("html")).toHaveAttribute("lang", to)
+}
+
+/** Signs in through the UI (one auth post) and lands on the form list. */
+async function signIn(page: Page, baseURL: string | undefined) {
+  await page.goto("/sign-in")
+  await emailInput(page).fill(OWNER.email)
+  await passwordInput(page).fill(OWNER.password)
+  await submit(page).click()
+  await expect(page).toHaveURL(new URL("/", baseURL).toString())
+}
+
+/** Presses Tab until `target` has focus: the flows below use the keyboard alone. */
+async function tabTo(page: Page, target: Locator, max = 60) {
+  for (let i = 0; i < max; i++) {
+    if (await target.evaluate((el) => el === document.activeElement)) return
+    await page.keyboard.press("Tab")
+  }
+  throw new Error(`Tab never reached ${target.toString()}`)
+}
+
+const createInput = (page: Page, l: Locale) =>
+  page.getByRole("textbox", { name: msg("admin.forms.create.label", l) })
+const renameInput = (page: Page, l: Locale) =>
+  page.getByRole("textbox", { name: msg("admin.form.rename.label", l) })
+const deleteTrigger = (page: Page, l: Locale) =>
+  page.getByRole("button", { name: msg("admin.form.delete.open", l), exact: true })
+const dialog = (page: Page) => page.getByRole("dialog")
+const dialogButton = (page: Page, l: Locale, key: "confirm" | "cancel") =>
+  dialog(page).getByRole("button", { name: msg(`admin.form.delete.${key}`, l), exact: true })
+
+/** Creates a form by keyboard on the list page and lands on its form page. */
+async function createByKeyboard(page: Page, l: Locale, title: string) {
+  await tabTo(page, createInput(page, l))
+  await page.keyboard.type(title)
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(/\/forms\/[^/]+$/)
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title)
+}
+
+test("T023 AC20: axe on sign-in, list, form page and delete dialog (en, th); create, rename, delete by keyboard", async ({
+  page,
+  baseURL,
+}) => {
+  await page.goto("/sign-in")
+  await expect(passwordInput(page)).toBeVisible()
+  await expectNoAxeViolations(page)
+  await switchLocale(page, "en", "th")
+  await expect(passwordInput(page)).toBeVisible()
+  await expectNoAxeViolations(page)
+  await signIn(page, baseURL)
+
+  // th: list, create by keyboard, form page, rename by keyboard, dialog, cancel returns focus.
+  await expect(createInput(page, "th")).toBeVisible()
+  await expectNoAxeViolations(page)
+  await createByKeyboard(page, "th", "แบบสอบถามความพึงพอใจ")
+  await expectNoAxeViolations(page)
+
+  const renamed = "แบบสอบถามที่เปลี่ยนชื่อแล้ว"
+  await tabTo(page, renameInput(page, "th"))
+  await page.keyboard.press("ControlOrMeta+a")
+  await page.keyboard.type(renamed)
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(renamed)
+
+  await tabTo(page, deleteTrigger(page, "th"))
+  await page.keyboard.press("Enter")
+  await expect(dialog(page)).toBeVisible()
+  await expect(dialog(page)).toContainText(renamed)
+  await expectNoAxeViolations(page)
+  await tabTo(page, dialogButton(page, "th", "cancel"))
+  await page.keyboard.press("Enter")
+  await expect(dialog(page)).toBeHidden()
+  await expect(deleteTrigger(page, "th")).toBeFocused()
+
+  // en: form page and dialog, then the list with one form.
+  await switchLocale(page, "th", "en")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(renamed)
+  await expectNoAxeViolations(page)
+  await tabTo(page, deleteTrigger(page, "en"))
+  await page.keyboard.press("Enter")
+  await expect(dialog(page)).toBeVisible()
+  await expectNoAxeViolations(page)
+  await page.keyboard.press("Escape")
+  await expect(dialog(page)).toBeHidden()
+  await expect(deleteTrigger(page, "en")).toBeFocused()
+
+  const formUrl = page.url()
+  await page.goto("/")
+  await expect(page.getByRole("link", { name: renamed })).toBeVisible()
+  await expectNoAxeViolations(page)
+
+  // Delete by keyboard: a never-published form needs no typed name.
+  await page.goto(formUrl)
+  await tabTo(page, deleteTrigger(page, "en"))
+  await page.keyboard.press("Enter")
+  await tabTo(page, dialogButton(page, "en", "confirm"))
+  await page.keyboard.press("Enter")
+  await expect(page).toHaveURL(new URL("/", baseURL).toString())
+  await expect(page.getByRole("link", { name: renamed })).toHaveCount(0)
+})
+
+test("T023 AC10: deleted in a second tab then renamed shows not-found in th; an unreadable draft lists without raw JSON", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, baseURL)
+  await switchLocale(page, "en", "th")
+  await createByKeyboard(page, "th", "แบบฟอร์มสองแท็บ")
+
+  // Tab 2 deletes the form; tab 1 still shows it and renames it.
+  const second = await page.context().newPage()
+  await second.goto(page.url())
+  await deleteTrigger(second, "th").click()
+  await dialogButton(second, "th", "confirm").click()
+  await expect(second).toHaveURL(new URL("/", baseURL).toString())
+  await second.close()
+
+  await renameInput(page, "th").fill("ชื่อใหม่")
+  await renameInput(page, "th").press("Enter")
+  await expect(page.getByText(msg("admin.errors.notFound", "th"))).toBeVisible()
+  await expect(renameInput(page, "th")).toBeVisible() // no crash, the page is still there
+
+  // A seeded draft with an unknown field type.
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.E2E_DATABASE_URL }),
+  })
+  try {
+    const workspace = await db.workspace.findFirstOrThrow()
+    await db.form.create({
+      data: {
+        workspaceId: workspace.id,
+        slug: "e2eunread001",
+        draftSchema: {
+          schemaVersion: CURRENT_SCHEMA_VERSION,
+          meta: { title: "RAW_TITLE_NOT_SHOWN", language: "th" },
+          fields: [{ fieldId: "q1aaaaaaaaaa", type: "no_such_type", label: "ชื่อ" }],
+        },
+      },
+    })
+  } finally {
+    await db.$disconnect()
+  }
+  await page.goto("/")
+  await expect(page.getByText("อ่านฉบับร่างไม่ได้", { exact: true })).toBeVisible()
+  await expect(page.getByText(msg("admin.forms.placeholderTitle", "th"))).toBeVisible()
+  const body = await page.locator("body").innerText()
+  expect(body).not.toMatch(/RAW_TITLE_NOT_SHOWN|no_such_type|q1aaaaaaaaaa|schemaVersion/)
 })
