@@ -228,10 +228,7 @@ describe("AC26 accepted changes", () => {
         v(1, [field(A, "text"), field(B, "rating", { max: 5, icon: "star" })]),
         v(2, [field(A, "text")]),
       ],
-      schema([
-        field(A, "text"),
-        field(B, "rating", { max: 5, icon: "heart" }, { label: "กลับมา" }),
-      ]),
+      schema([field(A, "text"), field(B, "rating", { max: 5, icon: "heart" }, { label: "กลับมา" })]),
       registry,
     )
     expectOk(result)

@@ -35,18 +35,18 @@
   "devDependencies": {
     "@songnoi/config": "workspace:*",
     "@songnoi/schema": "workspace:*",
-    "@tailwindcss/cli": "4.3.4",
+    "@tailwindcss/cli": "4.3.5",
     "@types/node": "24.19.2",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitest/browser-playwright": "5.1.0",
-    "eslint": "10.14.0",
-    "playwright": "1.64.1",
+    "@vitest/browser-playwright": "5.1.2",
+    "eslint": "10.16.0",
+    "playwright": "1.65.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "tailwindcss": "4.3.4",
-    "tsdown": "0.23.5",
+    "tailwindcss": "4.3.5",
+    "tsdown": "0.23.8",
     "typescript": "6.0.3",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }

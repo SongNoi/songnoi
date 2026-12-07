@@ -34,20 +34,20 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.64.1",
+    "@playwright/test": "1.65.2",
     "@songnoi/config": "workspace:*",
-    "@tailwindcss/postcss": "4.3.4",
+    "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.2",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitest/browser-playwright": "5.1.0",
-    "eslint": "10.14.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "eslint": "10.16.0",
     "eslint-import-resolver-typescript": "4.4.5",
-    "eslint-plugin-boundaries": "7.4.1",
+    "eslint-plugin-boundaries": "7.4.5",
     "prisma": "7.10.1",
-    "tailwindcss": "4.3.4",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",
-    "vitest": "5.1.0"
+    "vitest": "5.1.2"
   }
 }
