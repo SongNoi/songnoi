@@ -8,6 +8,11 @@ export default defineConfig({
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // tsconfig keeps `jsx: preserve` for Next; Vite must compile JSX itself.
   oxc: { jsx: { runtime: "automatic" } },
+  // Pre-bundle React so a cold cache does not re-optimise mid-run ("Failed to fetch dynamically
+  // imported module").
+  optimizeDeps: {
+    include: ["react", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"],
+  },
   test: {
     name: "chromium",
     include: ["test/unit/**/*.test.tsx"],
