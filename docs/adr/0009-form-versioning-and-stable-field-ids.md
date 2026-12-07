@@ -63,3 +63,7 @@ export and analytics show **one merged view across versions**, not one view per 
 - 2026-11-05 — the same `fieldId` must also keep its stored kind and every config property its
   definition declares incompatible; three codes `field_type_changed`, `field_kind_changed`,
   `field_config_incompatible` (owner decisions, spec `001` Flag 7, R19).
+- 2026-12-07 — open point closed: `Answer` gets **no** denormalised `formId`. `005` and `008`
+  join `Answer → Response → FormVersion → Form` (owner decision 2A, spec `003` Q2 and Flag 4). No
+  brief change. The database also enforces "earlier versions are never updated" (ADR 0014).
+  Takes effect when the owner approves `003-owner-and-forms/plan.md`.

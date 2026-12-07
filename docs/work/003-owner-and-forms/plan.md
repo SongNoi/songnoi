@@ -1,0 +1,564 @@
+# 003 — Owner and forms: implementation plan
+
+Input: [spec.md](spec.md) (19 requirements, 20 ACs, 0 open markers), [intent.md](intent.md).
+Roadmap: MVP, ADR 0006 M2 (depends on 001 and 002, both done). Binding: ADR 0010, 0009, 0012,
+0005, 0002, 0003. New ADR draft:
+[ADR 0014](../../adr/0014-database-enforced-owner-and-immutable-versions.md) (Proposed). Amended
+in this step through their change logs, in effect on plan approval: ADR 0002 (spec Flag 1) and
+ADR 0009 (spec Flag 4).
+
+`@songnoi/schema` and `@songnoi/renderer` are **not touched**, so no changeset is needed. The
+route allow-list and `eslint/architecture.mjs` are **unchanged**.
+
+## Constitution check
+
+| #   | Principle                      | Result | Why                                                                                                                                                                                                                                                                                                    |
+| --- | ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Schema is the hero (MUST)      | ✅     | Every stored draft and version is read only through `parseFormSchema(raw, createFieldRegistry(builtInFields))`. Versions store the parsed draft. Publish uses `checkVersionHistory`, slugs use `generateId`, titles use `countGraphemes`. Types come from `FormSchema`/`Issue`. No Form Schema change. |
+| 2   | Dogfood the plugin API (MUST)  | ✅     | The registry is built from the public `builtInFields` array, exactly as a plugin host would build it. No special-cased type.                                                                                                                                                                           |
+| 3   | Self-host first (MUST)         | ✅     | Postgres triggers and constraints only, no SMTP and no external call. Times are formatted by the browser's `Intl`.                                                                                                                                                                                     |
+| 4   | Two separate worlds (MUST)     | ✅     | All changes are on the admin side: the admin Better Auth instance, `admin_user`, `requireAdmin`, `app/(admin)`. Respondent code and tables are untouched. `auth-isolation.test.ts` stays green.                                                                                                        |
+| 5   | No in-house BI (MUST)          | ✅     | None.                                                                                                                                                                                                                                                                                                  |
+| 7   | Small scope (MUST)             | ✅     | MVP 003 only. No builder, response, share link, roles or password reset. Seams for 004/005 are named, not built.                                                                                                                                                                                       |
+| 8   | Response integrity (MUST)      | ✅     | `FormVersion` is append-only at the DB level: a trigger rejects `UPDATE`, and `DELETE` except by form cascade (ADR 0014). The new migration is added; `20261104141718_auth` is not edited. Real delete versus constitution 8 is spec Flag 5, left for 005 to decide.                                   |
+| 9   | Clean architecture (MUST)      | ✅     | New `modules/forms/{domain,application,infrastructure,actions.ts,queries.ts}`. Reads go through `queries.ts` (CQRS-lite, no pass-through). `modules/owner/actions.ts` alone is like the existing `modules/preferences`. No new layer edge.                                                             |
+| 10  | Server Actions (MUST)          | ✅     | create, rename, delete, publish and sign-out are `defineAction({ auth: "admin" })`. Sign-up and sign-in post to the existing allow-listed `api/auth/admin/[...all]`. No new route handler.                                                                                                             |
+| 11  | Test first (MUST)              | ✅     | Every AC maps to a test (Proof). DB invariants (race, immutability, slug, upgrade) are integration tests on real Postgres. Domain and use cases are unit tests.                                                                                                                                        |
+| 12  | Type safety (MUST)             | ✅     | Prisma `Json` enters the domain as `unknown` and leaves only through `parseFormSchema`. No `any`.                                                                                                                                                                                                      |
+| 13  | Multilingual (MUST)            | ✅     | All new text is in `messages/{en,th}.json` (parity test). Publish issue codes have their own keys, with a test. Thai titles carry `lang`, wrap without truncation and use line height 1.75.                                                                                                            |
+| 14  | Server Components (SHOULD)     | ✅     | Pages are Server Components. Client leaves: the sign-up and sign-in forms, create, rename, publish, the delete dialog, the sign-out button and `LocalTime`.                                                                                                                                            |
+| 15  | Accessible and usable (SHOULD) | ⚠️ ok  | WCAG 2.1 AA via labels, `aria-describedby` errors, a native `<dialog>` and axe in `en`/`th`. Four Nielsen findings are accepted with reasons (UI → Nielsen).                                                                                                                                           |
+| 16  | Spec-driven (MUST)             | ✅     | Code starts after approval and a clean `/analyze`.                                                                                                                                                                                                                                                     |
+| 17  | Independent review (MUST)      | ✅     | `spec-reviewer` at `/review`.                                                                                                                                                                                                                                                                          |
+| 18  | Artifacts stay true (MUST)     | ✅     | Any divergence updates this plan in the same commit.                                                                                                                                                                                                                                                   |
+
+6 (JSON Logic) is not exercised.
+
+## Design
+
+### Decisions to approve (owner)
+
+1. **Bootstrap guard (ADR 0014):**
+   - `admin_user."isOwner"` is `UNIQUE` with `CHECK ("isOwner")`, so there is one admin.
+   - An `AFTER INSERT ON admin_user` trigger creates the workspace in the same statement.
+   - Better Auth's Prisma adapter runs with `transaction: true`, so user, credential, session and
+     workspace commit together.
+   - Better Auth endpoint hooks only validate the body and map a failure to `403`. The `count()`
+     hook is removed.
+2. **Immutability trigger (ADR 0014):** `UPDATE` on `form_version` always fails. `DELETE` fails
+   while the parent `form` row exists. The database owner role can still bypass it by disabling
+   triggers; this guards against app bugs and stray SQL, not a hostile DBA.
+3. **Sign-up and sign-in use Better Auth's HTTP endpoints** through its browser client. These are
+   the allow-listed auth route, not Server Actions, so the Better Auth rate limiter applies and the
+   UI hits the same guard as a direct request. Sign-out is a Server Action (R17).
+4. **Rate limit = Better Auth's built-in rule:** 3 requests per 10 s per client IP on
+   `/sign-in/*` and `/sign-up/*`, production only. It counts all attempts, not only failed ones.
+   Without a forwarded client IP, all clients share one bucket.
+5. **Publish is disabled, with a visible reason,** for "no questions" and "cannot be read" too,
+   not only for "no changes" (R14). The server still refuses each case.
+6. **Publish is refused when an earlier version cannot be read** (`version_unreadable`): the
+   history check cannot run. The spec is silent on this case.
+7. **Create and rename are inline forms; delete is a native `<dialog>`** (`showModal()`, which
+   gives focus in, Escape, and focus back to the trigger).
+8. **Upgrade with two or more admins** stops with a message. Prisma then records the migration as
+   failed. Recovery: delete the extra admins, `prisma migrate resolve --rolled-back <name>`,
+   restart. 009 documents it.
+9. **Times** are formatted in the browser (`LocalTime`, viewer's zone, UI locale; `th` gives
+   Buddhist Era years). Server HTML carries a `<time dateTime>` UTC fallback.
+10. **E2E gets its own database** `songnoi_e2e`, migrated and emptied in global setup. The locale
+    smoke tests become independent of whether an owner exists.
+11. The spec's remaining worker decisions (Flag 9 additions; R11 name rule; R15 delete rule) are
+    confirmed by approving this plan.
+12. **Brief proposal (owner action, spec Flag 3):** show `Workspace` and the form timestamps in
+    brief §6. Claude does not edit the brief.
+
+### Data flow
+
+```
+/sign-up (client form, sign-up Zod check)
+  └─POST /api/auth/admin/sign-up/email──▶ adminAuth
+       hooks.before: body invalid → 400 · owner exists → 403 ADMIN_SIGN_UP_CLOSED
+       prisma.$transaction: INSERT admin_user ─trigger▶ INSERT workspace
+                            INSERT admin_account · INSERT admin_session   (+ Set-Cookie)
+       hooks.after: failed and owner exists → 403 ADMIN_SIGN_UP_CLOSED   (race loser)
+(admin) pages ─▶ requireAdminPage() ─▶ forms/queries.ts ─▶ Prisma ─▶ parseFormSchema ─▶ view model
+client forms ─▶ forms/actions.ts defineAction(auth "admin") ─▶ composition useCases.forms.*
+             ─▶ application (rules, parse, checkVersionHistory) ─▶ FormRepository ─▶ Prisma
+```
+
+### Data model and migration (R2, R4, R7, R13, R15; brief §6)
+
+`schema.prisma` (`AdminUser` gains two lines; three new models):
+
+```prisma
+model AdminUser {
+  // … existing Better Auth fields …
+  /// MVP: every admin is the owner. UNIQUE here + CHECK ("isOwner") in SQL = one admin (ADR 0014).
+  isOwner   Boolean    @unique @default(true)
+  workspace Workspace?
+}
+
+/// Created only by the admin_user insert trigger (ADR 0014); one per owner.
+model Workspace {
+  id        String    @id
+  ownerId   String    @unique
+  owner     AdminUser @relation(fields: [ownerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt DateTime  @default(now())
+  forms     Form[]
+  @@map("workspace")
+}
+
+model Form {
+  id          String        @id @default(cuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  slug        String        @unique   // generateId(), never changed in MVP (R7)
+  draftSchema Json                    // read only through parseFormSchema (R8); 004 writes it
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt // set by rename and by publish (R9)
+  versions    FormVersion[]
+  @@map("form")
+}
+
+/// Append-only: a trigger rejects UPDATE, and DELETE unless the form is gone (ADR 0014).
+model FormVersion {
+  id          String   @id @default(cuid())
+  formId      String
+  form        Form     @relation(fields: [formId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  version     Int
+  schema      Json     // the parsed draft at publish time (ADR 0012 decision 1)
+  publishedAt DateTime @default(now())
+  @@unique([formId, version]) // R13: no duplicate number under concurrency
+  @@map("form_version")
+}
+```
+
+Seams: 004 updates `Form.draftSchema` and calls `useCases.forms.publish`. 005 adds
+`Response.formVersionId → FormVersion.id` and serves `Form.slug`. No `Response`/`Answer` here.
+
+New migration `prisma/migrations/<timestamp>_owner_and_forms/migration.sql`, written **once**
+(the protect-files hook blocks edits to an existing migration file). Statements in order:
+
+1. **R4 check:** a `DO $$ … $$` block that runs
+   `IF (SELECT count(*) FROM admin_user) > 1 THEN RAISE EXCEPTION …`. The message says
+   "SongNoi upgrade stopped: N admin accounts exist … Nothing was changed." and how to recover. It
+   comes before any DDL, so a refusal changes nothing.
+2. **Prisma DDL**, generated by `prisma migrate diff` (from the migrations folder to
+   `schema.prisma`, with `--script`), so that `db:check` stays clean.
+3. `ALTER TABLE "admin_user" ADD CONSTRAINT "admin_user_is_owner_check" CHECK ("isOwner");`
+4. **R4 backfill:** copy each `admin_user.id` into `workspace."ownerId"` with
+   `gen_random_uuid()::text` as `id` (`INSERT … SELECT`). That inserts 0 or 1 row.
+5. `songnoi_create_owner_workspace()` plus an `AFTER INSERT ON admin_user FOR EACH ROW` trigger:
+   `INSERT INTO workspace (id, "ownerId") VALUES (gen_random_uuid()::text, NEW.id)`.
+6. `songnoi_guard_form_version()` plus a `BEFORE UPDATE OR DELETE ON form_version FOR EACH ROW`
+   trigger:
+   - `UPDATE`: always `RAISE`.
+   - `DELETE`: `RAISE` if `EXISTS (SELECT 1 FROM form WHERE id = OLD."formId")`, else
+     `RETURN OLD`.
+
+### Owner bootstrap in the admin auth instance (R1–R5; ADR 0010, 0014)
+
+Changes in `modules/auth/admin/instance.ts` (`createAdminAuth(db, env, { rateLimit? })`):
+
+- `database: prismaAdapter(db, { provider: "postgresql", transaction: true })`.
+- `emailAndPassword: { enabled: true, minPasswordLength: 8, maxPasswordLength: 128 }`. Auto
+  sign-in stays on (R1).
+- `hooks.before` (path `/sign-up/email`):
+  - `ownerSignUpInput.safeParse(ctx.body)` (name trimmed not blank, email, password 8–128),
+    else `APIError("BAD_REQUEST", { code: "VALIDATION_FAILED" })`;
+  - then `if (await hasOwner(db)) throw closed()`.
+- `hooks.after` (same path): if `ctx.context.returned` is an `APIError` and
+  `await hasOwner(db)`, then `throw closed()`.
+- `closed()` = `APIError("FORBIDDEN", { code: "ADMIN_SIGN_UP_CLOSED", message })`, with the
+  message "Admin sign-up is closed: this SongNoi instance already has an owner." It does not
+  mention invitations; the UI shows `admin.auth.signUp.closed` by code.
+- `databaseHooks` removed. `plugins: [nextCookies()]`, last, so sign-out from a Server Action
+  clears the cookie.
+- The `rateLimit` option is `undefined` by default (Better Auth: on in production). Tests pass
+  `true` for AC6.
+- `hasOwner(db = getDb())` is exported (one `findFirst`), for the hooks and for page routing.
+
+Other auth files:
+
+- `modules/auth/admin/sign-up-input.ts` (pure Zod, no `server-only`). The hook and the client
+  form share it, so invalid input never spends a rate-limit slot.
+- `modules/auth/admin/client.ts`: `createAuthClient({ basePath: "/api/auth/admin" })` from
+  `better-auth/client`. `ADMIN_AUTH_BASE_PATH` moves to this file, or to a tiny `paths.ts`, so the
+  client never imports `server-only` code.
+- `modules/auth/admin/guard.ts` gains `signOutAdmin()`:
+  `getAdminAuth().api.signOut({ headers: await headers() })`.
+
+How the race resolves:
+
+1. Every concurrent attempt passes `hooks.before`, because no owner is committed yet.
+2. Each hashes its password and inserts into `admin_user` inside its own transaction.
+3. The second and later inserts wait on the `isOwner` unique index.
+4. The winner commits user, workspace, credential and session.
+5. Each waiting insert raises `23505`, its transaction rolls back before any account or session
+   row exists, Better Auth answers 422, and `hooks.after` rewrites that to `403`.
+
+### Module layout (ADR 0005)
+
+**`modules/forms/domain/form.ts`** (pure; imports `zod` and `@songnoi/schema` only):
+
+- `fieldRegistry = createFieldRegistry(builtInFields)` and
+  `readSchema(raw: unknown) = parseFormSchema(raw, fieldRegistry)`.
+- `titleProblem(title): "blank" | "too_long" | undefined`: checked after `trim()`, too long when
+  `countGraphemes > 200` (R6, R10).
+- `newDraft(title, language)` gives a v1 draft (`schemaVersion: CURRENT_SCHEMA_VERSION`,
+  `meta: { title, language }`, `fields: []`).
+- `withTitle(raw, title)` copies `raw` and replaces only `meta.title`. The draft stays as written;
+  it is never replaced by the parsed output (spec schema section).
+- `sameSchema(a, b)`: recursive JSON equality. `JSON.stringify` is unsafe here because jsonb
+  reorders object keys.
+- `formStatus(draft, latest)` gives `{ kind: "draft_only" }` or
+  `{ kind: "published", version, changes: boolean | null }`; `changes` is `null` when the draft
+  cannot be read (R9).
+- `confirmationName(draft, versions, placeholder)` follows R11's order: draft title, else the
+  latest readable version's title, else the placeholder.
+- `normalizeName(s) = s.trim().normalize("NFC")`.
+- `PUBLISH_ISSUE_CODES`: every code `checkVersionHistory` can return (`field_type_changed`,
+  `field_kind_changed`, `field_config_incompatible`, `unknown_field_type`, `invalid`,
+  `duplicate`). `satisfies readonly IssueCode[]`.
+- `PUBLISH_REFUSALS`: `draft_unreadable`, `no_questions`, `no_changes`, `version_unreadable`,
+  `history`.
+
+**`modules/forms/application/forms.ts`** (plain functions, injected port):
+
+```ts
+interface StoredForm { id: string; draftSchema: unknown;
+  versions: { version: number; schema: unknown; publishedAt: Date }[] }
+interface FormRepository {
+  workspaceIdOf(ownerId: string): Promise<string>
+  insert(f: { workspaceId: string; slug: string; draftSchema: unknown }): Promise<{ id: string } | "slug_taken">
+  find(ownerId: string, formId: string): Promise<StoredForm | null>   // scoped by workspace.ownerId
+  saveDraft(ownerId: string, formId: string, draftSchema: unknown): Promise<boolean>
+  remove(ownerId: string, formId: string): Promise<boolean>           // FK cascade removes versions
+  addVersion(formId: string, version: number, schema: FormSchema, at: Date): Promise<"ok" | "conflict">
+}
+createForm({ ownerId, title, language }, { forms }) → { id }
+renameForm({ ownerId, formId, title }, { forms })
+deleteForm({ ownerId, formId, typedName, placeholder }, { forms })
+publishForm({ ownerId, formId }, { forms }) → { version }
+```
+
+Errors are `AppException`s. The client picks i18n keys from `code` and `details`; the English
+`message` is never shown.
+
+- `NOT_FOUND`, "Form not found.", for an unknown or deleted form (R17).
+- `VALIDATION_FAILED`, with `details`:
+  - `{ field: "title", reason: "blank" | "too_long" }`;
+  - `{ reason: "draft_unreadable" }` for rename or publish of a draft that cannot be read (R8);
+  - `{ field: "confirmName", reason: "mismatch" }` when a form with versions gets a missing or
+    wrong typed name (R11);
+  - `{ reason: "no_questions" | "no_changes" | "version_unreadable" }` (R12, R14);
+  - `{ reason: "history", issues: [{ code, params, label }] }`, where `label` comes from the
+    draft field with that `fieldId` (R12).
+- `CONFLICT` ("try again") for the publish race: `addVersion` sees unique violation `P2002` on
+  `(formId, version)` (R13).
+
+Create retries `generateId()` up to 3 times on `"slug_taken"`, then throws (R7). Publish runs in
+this order, writing nothing until the last step:
+
+1. read the form;
+2. parse the draft;
+3. refuse a draft with no fields;
+4. parse every version;
+5. refuse when the draft equals the latest version (`sameSchema`);
+6. run `checkVersionHistory(earlier, draft, fieldRegistry)`;
+7. `addVersion(n + 1)`.
+
+**`modules/forms/infrastructure/prisma-form-repository.ts`:**
+
+- Implements the port; every query filters `workspace: { ownerId }`.
+- `addVersion` writes with `$transaction([formVersion.create, form.update({ updatedAt: at })])`,
+  so "updated" includes the publish (R9).
+- `P2002` maps to `"slug_taken"` or `"conflict"` by its target.
+
+**`modules/forms/actions.ts`** (`"use server"`): `createForm`, `renameForm`, `deleteForm`,
+`publishForm`.
+
+- Each is `defineAction({ auth: "admin", input: z.object({...}), handler })`.
+- Each calls `useCases.forms.*` with `ctx.session.user.id`.
+- `createForm` takes the language from `getLocale()` (`next-intl/server`).
+- `deleteForm` passes the placeholder title from `getTranslations("admin.forms")`.
+- Actions return data and never `redirect()`; the client navigates on `ok`. That keeps them
+  testable outside Next.
+- There is no action that removes or edits a single version (R15).
+
+**`modules/forms/queries.ts`** (Prisma directly, CQRS-lite):
+
+- `listForms(ownerId, placeholder)` reads forms with their latest version, ordered by
+  `updatedAt desc`. Each row is `{ id, title, language, unreadable, status, updatedAt }`.
+- `getFormPage(ownerId, formId, placeholder)` adds:
+  - `questionCount`;
+  - `versions` (newest first: `{ version, title, publishedAt }`, title from the parsed version);
+  - `confirmName` and `hasVersions`;
+  - `publishBlocked`: `null | "draft_unreadable" | "no_questions" | "no_changes"`.
+
+  It returns `null` when the form is not found, and the page calls `notFound()`.
+
+- View models never carry raw JSON (R8).
+
+**`modules/owner/actions.ts`:**
+
+- `signOut = defineAction({ auth: "admin", input: z.object({}), handler })`, where the handler
+  calls `useCases.owner.signOut()`.
+- No domain/application files, because there is no rule to hold. This follows the
+  `modules/preferences` precedent.
+
+**`composition.ts`:**
+
+- `forms: { create, rename, delete, publish }` bound to `prismaFormRepository(getDb())`, built
+  lazily per call so `next build` needs no database.
+- `owner: { signOut: signOutAdmin }` (composition may import `auth`).
+
+### Auth worlds (ADR 0002, R5, R17)
+
+Everything here is the admin world:
+
+- `api/auth/admin/[...all]` serves sign-up and sign-in. Its hooks live in the admin instance.
+- `requireAdmin()` runs through `defineAction` for every new action.
+- `requireAdminPage()` in `app/(admin)/require-admin-page.ts` protects pages:
+  - with a session, it returns the session;
+  - otherwise it calls `redirect(await hasOwner() ? "/sign-in" : "/sign-up")`.
+- `/sign-up` redirects to `/sign-in` once an owner exists, and to `/` when signed in.
+- `/sign-in` redirects to `/sign-up` while no owner exists, and to `/` when signed in.
+
+The respondent world gets nothing new. A respondent cookie fails `requireAdmin` (separate secret).
+
+### UI (R1, R5, R6, R8–R12, R14, R16, R18, R19)
+
+Routes, all under `app/(admin)`; the root layout and locale switcher stay:
+
+- `sign-up/page.tsx` with `sign-up-form.tsx` (client): name, email and password, each labelled,
+  with the 8–128 hint.
+  - Errors appear per field (`aria-invalid` plus `aria-describedby`) and in a `role="alert"`
+    summary.
+  - A `403` shows "sign-up closed" with a link to sign-in. On success the form calls
+    `router.replace("/")`.
+- `sign-in/page.tsx` with `sign-in-form.tsx` (client): `401` shows the single "email or password
+  is wrong" text, and `429` shows "too many attempts, wait N s" (`X-Retry-After`).
+- `(signed-in)/layout.tsx`: a nav with the app name, a link to forms and `sign-out-button.tsx`
+  (client, calls `signOut`, then `/sign-in`).
+- `(signed-in)/page.tsx` replaces the old welcome page and shows the form list.
+  - Each row shows the title (or "cannot be read" plus the placeholder), the status text and
+    `LocalTime`, and links to the form page.
+  - With no forms, it shows an empty state.
+  - The inline create form is `create-form.tsx`; it goes to `/forms/{id}` on success.
+- `(signed-in)/forms/[formId]/page.tsx` shows the title, status, question count and the version
+  list (`<ol>`, newest first, or "not published yet"), plus three client leaves:
+  - `rename-form.tsx`: inline; read-only notice when the draft cannot be read;
+  - `publish-button.tsx`: disabled with the `publishBlocked` reason as visible text tied by
+    `aria-describedby`; shows issues as a list on refusal;
+  - `delete-form-dialog.tsx`: native `<dialog>` naming the form. When `hasVersions`, a typed-name
+    input keeps Delete disabled until
+    `typed.trim().normalize("NFC") === confirmName.normalize("NFC")`. The server checks again.
+- `local-time.tsx` (client): `Intl.DateTimeFormat` with the UI locale (`dateStyle` medium,
+  `timeStyle` short) in the browser's zone, read through `useSyncExternalStore`, so the server snapshot is
+  the ISO fallback and there is no hydration mismatch.
+
+**i18n keys** (`messages/{en,th}.json`; `admin.home.*` removed):
+
+- `admin.auth.{signUp,signIn,signOut}.*`, including `signUp.closed`,
+  `signIn.invalidCredentials`, `signIn.rateLimited` (`{seconds}`) and the field errors
+  `nameRequired`, `emailInvalid`, `passwordLength`.
+- `admin.forms.*`: list, empty state, create, `titleErrors.{blank,tooLong}`,
+  `status.{draftOnly,published,publishedChanges}` (`{version}`), `unreadable`,
+  `placeholderTitle`, `updated`.
+- `admin.form.*`: `questions` (ICU plural), `rename.*`, `delete.*` (`{name}`),
+  `versions.{title,none,entry}`, `publish.{button,blocked.*,refused.*,success,conflict}` and
+  `publish.issues.<code>` for every `PUBLISH_ISSUE_CODES` entry, with ICU params `{label}`,
+  `{version}`, `{previousType}`, `{type}`, `{previousStoreAs}`, `{storeAs}` and `{properties}`.
+- `admin.errors.{generic,notFound}`.
+
+**Thai:**
+
+- Form titles and labels are rendered with `lang={meta.language}`, `break-words` and never
+  `truncate`, so a cluster is never split.
+- `globals.css` gains `:lang(th) { line-height: 1.75 }`, so a Thai title in an `en` UI gets Thai
+  line height.
+- `th` dates use Buddhist Era years (`Intl` with locale `th`).
+- Buttons wrap; there are no fixed widths, so Thai copy fits.
+
+#### Nielsen's 10 heuristics
+
+| #   | Heuristic                | How the design meets it / finding → fix                                                                                                                                                          |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Visibility of status     | Status per form; busy buttons during actions; version list; "published vN" right after publish.                                                                                                  |
+| 2   | Match the real world     | "Draft", "published", "version", plain-language refusals naming the question by its label; Buddhist Era dates in `th`.                                                                           |
+| 3   | User control and freedom | Dialog cancel and Escape; inline rename can be undone by renaming back. **Finding A:** delete has no undo (spec Q1) → mitigated by confirm and typed name. Accepted.                             |
+| 4   | Consistency              | One error pattern (field text plus alert); same status wording in list and page.                                                                                                                 |
+| 5   | Error prevention         | Client-side sign-up checks; Publish disabled with a reason; typed name for published forms; title limit hint.                                                                                    |
+| 6   | Recognition over recall  | The dialog shows the exact name to type; the password hint is visible.                                                                                                                           |
+| 7   | Flexibility              | Every flow works by keyboard; Enter submits inline forms.                                                                                                                                        |
+| 8   | Minimalist design        | One page per form, no settings sprawl.                                                                                                                                                           |
+| 9   | Recover from errors      | Specific messages and a "try again" on conflict. **Finding B:** the rate limiter shares one bucket when no client IP is forwarded → message shows the wait time; 009 documents proxy headers.    |
+| 10  | Help                     | **Finding C:** no password recovery until 009 (spec Flag 8) → none possible now. **Finding D:** "no questions" until 004 ships the builder → the reason text says the form has no questions yet. |
+
+### Tests and tools
+
+- **Integration harness:**
+  - Action tests `vi.mock("next/headers")` with a mutable request state (cookie headers;
+    `cookies().set` stub) and `vi.mock("next-intl/server")` (`getLocale`, `getTranslations`).
+    Shared state lives in `test/integration/next-request.ts`.
+  - Sessions come from real sign-up and sign-in through `adminAuth.handler`.
+  - Each file truncates `admin_user … CASCADE`, which also clears `workspace`, `form` and
+    `form_version`. `TRUNCATE` does not fire row triggers.
+- **AC1 race:**
+  - The test builds its own client (`PrismaClient` over `PrismaPg` with pool `max: 20`), extended
+    with a `query.adminUser.create` barrier. Each insert waits until all N
+    have arrived, or 2 s pass, then `query(args)` runs.
+  - N handler calls are issued with `Promise.all` (N = 2 and N = 10). The test asserts all N
+    reached the insert, which proves N open transactions met at the unique index.
+  - It then asserts one `200`, N−1 `403 ADMIN_SIGN_UP_CLOSED`, and 1/1/1/1 rows in
+    `admin_user`/`admin_account`/`admin_session`/`workspace`.
+- **AC5 upgrade:**
+  - The test creates a `songnoi_upgrade_test` database if missing and resets `public` per case.
+  - It runs the auth migration and then the new migration with
+    `prisma db execute --file … ` (`DATABASE_URL` = scratch URL), seeding 0, 1 or 2 admins in
+    between.
+- **E2E:**
+  - `e2e/global-setup.ts` creates and migrates `songnoi_e2e` and truncates it.
+  - `admin.spec.ts` is serial (fresh instance → full flow in `th`) and seeds a question through a
+    Prisma client on the e2e database.
+  - The context uses `timezoneId: "Asia/Bangkok"`. Axe runs with `@axe-core/playwright` (already
+    a dev dependency).
+
+## Files to touch
+
+**apps/web**
+
+- `prisma/schema.prisma` — `AdminUser.isOwner` and `workspace`; `Workspace`, `Form` and
+  `FormVersion`; comments pointing at SQL-only invariants.
+- `prisma/migrations/<timestamp>_owner_and_forms/migration.sql` — new: R4 check, DDL, CHECK,
+  backfill, both triggers.
+- `src/modules/auth/admin/instance.ts` — transaction mode, password limits, `hooks.before/after`,
+  `nextCookies`, `rateLimit` option, `hasOwner`, new refusal; `databaseHooks` removed.
+- `src/modules/auth/admin/guard.ts` — `signOutAdmin()`.
+- `src/modules/auth/admin/sign-up-input.ts` — new, shared Zod rule.
+- `src/modules/auth/admin/client.ts` — new, Better Auth browser client (holds the base path).
+- `src/modules/forms/domain/form.ts` — new, pure rules and the registry.
+- `src/modules/forms/application/forms.ts` — new, port and 4 use cases.
+- `src/modules/forms/infrastructure/prisma-form-repository.ts` — new, Prisma adapter.
+- `src/modules/forms/actions.ts` — new, 4 admin actions.
+- `src/modules/forms/queries.ts` — new, list and page view models.
+- `src/modules/owner/actions.ts` — new, `signOut`.
+- `src/composition.ts` — wire `forms` and `owner`.
+- `src/app/(admin)/page.tsx` — removed (moves into `(signed-in)`).
+- `src/app/(admin)/require-admin-page.ts` — new, page guard and redirects.
+- `src/app/(admin)/local-time.tsx` — new, client time formatting.
+- `src/app/(admin)/sign-up/{page.tsx,sign-up-form.tsx}` — new.
+- `src/app/(admin)/sign-in/{page.tsx,sign-in-form.tsx}` — new.
+- `src/app/(admin)/(signed-in)/{layout.tsx,sign-out-button.tsx,page.tsx,create-form.tsx}` — new.
+- `src/app/(admin)/(signed-in)/forms/[formId]/{page.tsx,rename-form.tsx,publish-button.tsx,delete-form-dialog.tsx}`
+  — new.
+- `src/app/globals.css` — `:lang(th)` line height for Thai titles in an `en` UI.
+- `messages/en.json`, `messages/th.json` — new keys; `admin.home` removed.
+- `test/integration/next-request.ts` — new mock state (helper, not a test).
+- `test/integration/owner-bootstrap.test.ts` — AC1, AC2, AC6.
+- `test/integration/upgrade-migration.test.ts` — AC5.
+- `test/integration/form-version-guard.test.ts` — AC3, AC9 constraint, AC17.
+- `test/integration/forms-actions.test.ts` — AC7, AC8, AC10, AC12–AC16.
+- `test/integration/forms-queries.test.ts` — AC10 list, AC11, AC16 view, AC18.
+- `test/integration/auth-isolation.test.ts` — check only; expected unchanged (`TRUNCATE … CASCADE`
+  already covers the new tables, and the second sign-up is still `403`).
+- `test/unit/forms-domain.test.ts` — title graphemes, `sameSchema` with reordered keys, status,
+  confirmation name, `withTitle`.
+- `test/unit/forms-use-cases.test.ts` — fake repository: slug retry, publish order and refusals,
+  conflict.
+- `test/unit/publish-messages.test.ts` — every `PUBLISH_ISSUE_CODES` and refusal has `en`/`th`
+  text that formats with its params and shows the label.
+- `e2e/global-setup.ts` — new (`songnoi_e2e`).
+- `e2e/admin.spec.ts` — new, serial flow (AC4, AC16 UI, AC18 UI, AC19, AC20).
+- `e2e/smoke.spec.ts` — locale tests run on `/sign-in` and assert only `lang` and persistence;
+  the 404 test stays.
+- `playwright.config.ts` — `globalSetup`, `E2E_DATABASE_URL` (default `…/songnoi_e2e`),
+  `timezoneId`.
+
+**Repo**
+
+- `.github/workflows/ci.yml` — create `songnoi_e2e`; set `E2E_DATABASE_URL`.
+
+**Docs (this step)**
+
+- `docs/adr/0014-database-enforced-owner-and-immutable-versions.md` — new, Proposed.
+- `docs/adr/0002-separate-auth-instances.md`, `docs/adr/0009-form-versioning-and-stable-field-ids.md`
+  — change-log entries (done).
+
+## Order
+
+Each step is one or two commits with its tests first. Estimate: **38 tasks**, inside ADR 0006's 40.
+
+1. **Schema and migration** (5): models, migration written once (via `migrate diff --script` +
+   SQL), `db:check`; `form-version-guard.test.ts` (AC3, AC17, AC9 constraint);
+   `upgrade-migration.test.ts` (AC5).
+2. **Owner bootstrap** (5): `sign-up-input.ts`, instance changes, `signOutAdmin`, `hasOwner`;
+   `owner-bootstrap.test.ts` (AC1 race 2/10, AC2, AC6 credentials, limiter and sign-out);
+   `auth-isolation.test.ts` green.
+3. **Forms domain** (3): `form.ts` and `forms-domain.test.ts` (AC8 grapheme part);
+   `publish-messages.test.ts` scaffold.
+4. **Use cases** (3): `forms.ts` and `forms-use-cases.test.ts` (slug retry, publish refusals and
+   order, conflict).
+5. **Adapter, composition, actions** (5): repository, `composition.ts`, `forms/actions.ts`,
+   `owner/actions.ts`, `next-request.ts`; `forms-actions.test.ts` (AC7, AC8, AC10, AC12–AC16).
+6. **Queries** (2): `queries.ts` and `forms-queries.test.ts` (AC10 list, AC11, AC16, AC18).
+7. **Auth UI** (4): `client.ts`, sign-up and sign-in pages and forms, `require-admin-page.ts`,
+   `(signed-in)` layout and sign-out, the `admin.auth.*` keys.
+8. **Forms UI** (6): list, empty state and create; form page and version list; `LocalTime`;
+   rename; publish with issues; delete dialog; `admin.forms.*` and `admin.form.*` keys; CSS;
+   `publish-messages.test.ts` complete (AC14, AC19).
+9. **E2E** (4): e2e database, global setup and CI; `admin.spec.ts` onboarding (AC4) and the `th`
+   flow with BE year (AC19); axe and keyboard (AC20); smoke update.
+10. **Close-out** (1): ADR 0014 status follows the owner's decision; plan and tasks divergence
+    check.
+
+**Slice fallback (intent constraint):** if `/tasks` exceeds 40, split into **003a onboarding**
+and **003b forms and publish**.
+
+- 003a covers R1–R5 and R17–R19 for its pages: steps 1 (owner part of the migration only), 2, 7
+  and 9 (AC4).
+- 003b covers R6–R16: the forms and version migration, and steps 3–6, 8 and 9 (rest).
+
+## Risks
+
+| Risk                                                                                                                                  | Detection / limit                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prisma `migrate diff` flags the CHECK or triggers as drift                                                                            | `db:check` in CI. Prisma does not model CHECK constraints, triggers or functions, so none is expected. If it does flag drift, stop and revise ADR 0014 (e.g. a guard table) before going on.       |
+| Prisma interactive transactions time out (5 s) or exhaust the pool under 10 concurrent sign-ups (hashing runs inside the transaction) | AC1 with N = 10 and a barrier. The app pool is `pg` default 10, and one owner sign-up per instance is the real load. If CI is flaky, raise `timeout` through the adapter options and note it here. |
+| Better Auth upgrade changes hook order, the `returned` shape or the transaction behaviour                                             | AC1/AC2/AC6 assert status, code and exact row counts; Dependabot PRs run them.                                                                                                                     |
+| The trigger's "parent still exists" check misbehaves under cascade                                                                    | AC17 deletes a form with 2 versions (succeeds) and one version directly (rejected), on real Postgres.                                                                                              |
+| Race losers log Better Auth `Failed to create user` errors                                                                            | Expected noise at error level on a fresh instance only; documented in ADR 0014. The `hooks.before` fast path stops all later attempts before any insert.                                           |
+| The rate limiter shares one bucket without a client IP, so an attacker can make the owner wait 10 s windows                           | Better Auth logs a warning once; Nielsen B; 009 documents proxy `x-forwarded-for`.                                                                                                                 |
+| E2E sign-up validation trips the 3-per-10 s limit                                                                                     | The client checks with the same Zod rule before posting; invalid input never reaches the server in e2e.                                                                                            |
+| A failed R4 check blocks container start-up until resolved                                                                            | The message says what to do; decision 8; 009 docs. Pre-release instances very rarely have 2 admins.                                                                                                |
+| The migration file needs a fix after it is first written (the protect hook blocks edits)                                              | Generate the DDL with `migrate diff --script` and review the SQL before writing; while unmerged, delete and recreate the file.                                                                     |
+| jsonb key order makes "unpublished changes" flicker                                                                                   | `sameSchema` compares parsed values structurally; unit test with reordered keys.                                                                                                                   |
+| E2E specs run in parallel against one database                                                                                        | One serial `admin.spec.ts` owns all state changes; the smoke tests assert nothing that depends on whether an owner exists.                                                                         |
+| Hydration mismatch or the wrong zone for times                                                                                        | `LocalTime` formats only on the client through `useSyncExternalStore`; e2e pins `Asia/Bangkok` and checks a BE year.                                                                               |
+| A database owner bypasses the triggers                                                                                                | Residual and accepted in ADR 0014 (one-role self-host).                                                                                                                                            |
+
+## Proof
+
+| AC   | Proof                                                                                                                                                                                                                                                                                     |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC1  | `test/integration/owner-bootstrap.test.ts` "concurrent first sign-ups" (N = 2, N = 10; barrier proves all N reached the insert; one 200, N−1 403 `ADMIN_SIGN_UP_CLOSED`; 1 user, 1 account, 1 session, 1 workspace)                                                                       |
+| AC2  | `owner-bootstrap.test.ts` "second sign-up": raw `Request` to `/api/auth/admin/sign-up/email` gives 403, the four counts are unchanged, the body text does not match `/invit/i`; respondent sign-up gives 200                                                                              |
+| AC3  | `test/integration/form-version-guard.test.ts` "UPDATE is rejected": `$executeRawUnsafe` `UPDATE` of `schema`, `version`, `publishedAt` and `formId`, each rejected; row equal before and after                                                                                            |
+| AC4  | `e2e/admin.spec.ts` "onboarding": fresh instance; blank name, invalid email and 7-character password each show a message; sign-up lands on the empty list signed in; `/sign-up` then leads to `/sign-in`                                                                                  |
+| AC5  | `test/integration/upgrade-migration.test.ts` (0 admins: tables, no workspace; 1: workspace for that admin; 2: the command fails with the message, `to_regclass('workspace') IS NULL`, both admins intact)                                                                                 |
+| AC6  | `owner-bootstrap.test.ts` "sign-in": unknown email and wrong password give the same status, code and message; with `rateLimit: true` and `x-forwarded-for`, the 4th attempt in 10 s gives 429; `signOut` action ends the session and `requireAdminPage()` throws a redirect to `/sign-in` |
+| AC7  | `test/integration/forms-actions.test.ts` "auth boundary" (each of the 5 actions with no cookie and with a respondent cookie → `UNAUTHORIZED`, row counts unchanged; unknown id → `NOT_FOUND`); `test/unit/route-allowlist.test.ts` unchanged; `pnpm lint`                                 |
+| AC8  | `forms-actions.test.ts` "create" (locale `th`: draft parses, title, `meta.language` `th`, no fields, workspace, 0 versions, slug `^[A-Za-z0-9_-]{12}$`); `test/unit/forms-domain.test.ts` (blank, 200 Thai graphemes accepted, 201 refused)                                               |
+| AC9  | `form-version-guard.test.ts` "slug unique" (raw insert with an existing slug rejected); `forms-actions.test.ts` slug unchanged after rename and publish; `test/unit/forms-use-cases.test.ts` "slug collision retried"                                                                     |
+| AC10 | `forms-queries.test.ts` "unreadable draft" (listed with `unreadable: true`, placeholder, no raw JSON field); `forms-actions.test.ts` rename and publish refused (`draft_unreadable`), delete with the readable version's title, then with the placeholder                                 |
+| AC11 | `test/integration/forms-queries.test.ts` "statuses and order" (three seeded forms; `draft_only`, `published v2`, `published v1 + changes`; `updatedAt desc`; empty list)                                                                                                                  |
+| AC12 | `forms-actions.test.ts` "rename" (only `meta.title` changes in the stored draft, version titles unchanged, status gains and then loses changes)                                                                                                                                           |
+| AC13 | `forms-actions.test.ts` "delete" (never-published removed without a name; published: missing or wrong name refused; `"  <Thai title>  "` accepted, form and versions gone)                                                                                                                |
+| AC14 | `forms-actions.test.ts` "publish refusals" (`no_questions`; `field_type_changed` with label; 0 versions written); `test/unit/publish-messages.test.ts` renders that issue in `en` and `th` with the label                                                                                 |
+| AC15 | `forms-actions.test.ts` "publish" (v1 then v2, `publishedAt` set, `schema` equals the parsed draft, draft unchanged; two concurrent `publishForm` calls → one new version, the other `CONFLICT` or `no_changes`)                                                                          |
+| AC16 | `forms-actions.test.ts` forced publish without changes refused, no row; `forms-queries.test.ts` `publishBlocked: "no_changes"`; `e2e/admin.spec.ts` button disabled with the reason visible                                                                                               |
+| AC17 | `form-version-guard.test.ts` "single DELETE rejected" (raw SQL, row still there) and "form delete cascades" (versions gone); `forms-actions.test.ts` asserts the exported actions are exactly `createForm`, `renameForm`, `deleteForm`, `publishForm`                                     |
+| AC18 | `forms-queries.test.ts` versions newest first with number, `publishedAt` and title, and "not published yet" as an empty list; `e2e/admin.spec.ts` time text in `Asia/Bangkok`                                                                                                             |
+| AC19 | `test/unit/messages-parity.test.ts`; `publish-messages.test.ts` (every `PUBLISH_ISSUE_CODES` and refusal key in `en` and `th`); `e2e/admin.spec.ts` main flow in `th`, version date shows a BE year (e.g. `2569`)                                                                         |
+| AC20 | `e2e/admin.spec.ts` axe (`en`, `th`) on sign-up, sign-in, list, form page and open delete dialog; keyboard-only create, rename, publish and delete; focus returns to the Delete trigger after cancel                                                                                      |

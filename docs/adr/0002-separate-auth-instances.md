@@ -40,3 +40,13 @@ complexity without adding isolation that cookies, secrets and guards do not alre
   pass the check; acceptable for a fresh self-hosted install, revisit with the invite flow.
 - Per-form respondent access modes (token link, password, email domain; brief §7) build on
   the respondent instance in later work items.
+
+## Change log
+
+- 2026-11-04 — first version (`000-foundation`).
+- 2026-12-07 — the "admin sign-up is closed" bullet is partly superseded (spec `003` Flag 1;
+  ADR 0010; ADR 0014). The `count()` hook and its "known gap" are replaced by a database guard:
+  `admin_user."isOwner"` unique with `CHECK`, and a trigger-created workspace, inside the admin
+  instance's sign-up transaction. "Inviting further admins is a later work item" no longer holds:
+  MVP has one owner and no invitations (Phase 3). The refusal text no longer mentions invitations
+  and is shown in `en`/`th`. Takes effect when the owner approves `003-owner-and-forms/plan.md`.
