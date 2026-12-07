@@ -238,7 +238,7 @@ describe("renameForm (R10)", () => {
     for (const [ownerId, formId] of [
       [OWNER, "missing"],
       [OTHER_OWNER, "f1"],
-    ]) {
+    ] as const) {
       const error = await rejection(
         renameForm({ ownerId, formId, title: "New" }, { forms: repo.forms }),
       )

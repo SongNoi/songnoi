@@ -49,10 +49,51 @@
       "empty": {
         "title": "No forms yet",
         "body": "Forms you create will appear here."
+      },
+      "listLabel": "Your forms",
+      "placeholderTitle": "Untitled form",
+      "updated": "Updated",
+      "create": {
+        "label": "New form title",
+        "hint": "Up to 200 characters.",
+        "submit": "Create form",
+        "pending": "Creating…"
+      },
+      "titleErrors": {
+        "blank": "Enter a title.",
+        "tooLong": "Use a title of at most 200 characters."
+      },
+      "status": {
+        "draftOnly": "Draft only",
+        "published": "Published v{version}",
+        "publishedChanges": "Published v{version}, unpublished changes",
+        "draftUnreadable": "Draft cannot be read",
+        "publishedDraftUnreadable": "Published v{version}, draft cannot be read"
+      }
+    },
+    "form": {
+      "status": "Status",
+      "questions": "{count, plural, =0 {No questions yet} one {# question} other {# questions}}",
+      "rename": {
+        "label": "Form title",
+        "submit": "Rename",
+        "pending": "Renaming…",
+        "unreadable": "This form’s draft cannot be read, so it cannot be renamed. You can still delete it."
+      },
+      "delete": {
+        "open": "Delete form",
+        "title": "Delete this form?",
+        "body": "This form and all of its published versions will be removed for good. This cannot be undone.",
+        "typeName": "Type the form name shown above to confirm",
+        "confirm": "Delete for good",
+        "pending": "Deleting…",
+        "cancel": "Cancel",
+        "mismatch": "The name you typed does not match."
       }
     },
     "errors": {
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "notFound": "Form not found. It may have been deleted."
     }
   },
   "respond": {

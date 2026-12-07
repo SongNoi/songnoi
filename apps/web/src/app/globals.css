@@ -4,8 +4,8 @@
   --font-sans: var(--font-kanit), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Thai needs room above and below the line for vowels and tone marks. */
-html:lang(th) body {
+/* Thai needs room above and below the line for vowels and tone marks, also inside an en page. */
+:lang(th) {
   line-height: 1.75;
 }
 

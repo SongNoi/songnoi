@@ -304,7 +304,10 @@ unreachable. Publish runs in this order, writing nothing until the last step:
 - Implements the port; every query filters `workspace: { ownerId }`.
 - `addVersion` writes with `$transaction([formVersion.create, form.update({ updatedAt: at })])`,
   so "updated" includes the publish (R9).
-- `P2002` maps to `"slug_taken"` or `"conflict"` by its target.
+- `P2002` maps to `"slug_taken"` or `"conflict"` by the method that hit it: `insert`'s only
+  client-supplied unique value is the slug (the `id` is a generated cuid), and `addVersion`'s is
+  `(formId, version)`, so no target inspection is needed (Prisma 7 driver adapters do not fill
+  `meta.target`).
 
 **`modules/forms/actions.ts`** (`"use server"`): `createForm`, `renameForm`, `deleteForm`,
 `publishForm`.
@@ -320,7 +323,10 @@ unreachable. Publish runs in this order, writing nothing until the last step:
 **`modules/forms/queries.ts`** (Prisma directly, CQRS-lite):
 
 - `listForms(ownerId, placeholder)` reads forms with their latest version, ordered by
-  `updatedAt desc`. Each row is `{ id, title, language, unreadable, status, updatedAt }`.
+  `updatedAt desc`. Each row is `{ id, title, language, unreadable, status, updatedAt }`;
+  `status` is `{ key, version? }` with `key` an `admin.forms.status.*` key. `language` is `null`
+  for an unreadable draft (the placeholder is in the UI locale), and the page's `questionCount`
+  is `null` then too.
 - `getFormPage(ownerId, formId, placeholder)` adds:
   - `questionCount`;
   - `versions` (newest first: `{ version, title, publishedAt }`, title from the parsed version,
@@ -387,6 +393,8 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 - `(signed-in)/forms/[formId]/page.tsx` shows the title, status, question count and the version
   list (`<ol>`, newest first, or "not published yet"), plus three client leaves:
   - `rename-form.tsx`: inline; read-only notice when the draft cannot be read;
+    create and rename share the client `(signed-in)/title-form.tsx` (labelled title input, error
+    tied to it, always-present `role="alert"`);
   - `publish-button.tsx`: disabled with the `publishBlocked` reason as visible text tied by
     `aria-describedby`; shows issues as a list on refusal;
   - `delete-form-dialog.tsx`: native `<dialog>` naming the form. When `hasVersions`, a typed-name
@@ -409,8 +417,11 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   (`{version}`; the last two are "draft cannot be read" / "อ่านฉบับร่างไม่ได้" and "published
   v{version}, draft cannot be read" / "เผยแพร่ v{version} แล้ว, อ่านฉบับร่างไม่ได้", picked when the
   row is `unreadable`, R9), `unreadable`,
-  `placeholderTitle`, `updated`.
-- `admin.form.*`: `questions` (ICU plural), `rename.*`, `delete.*` (`{name}`),
+  `placeholderTitle`, `updated`, `listLabel`. (No separate `unreadable` key: the two "draft cannot
+  be read" statuses already mark the row.)
+- `admin.form.*`: `questions` (ICU plural), `rename.*`, `delete.*` (the dialog shows the name in
+  its own element above `delete.body`, and the typed-name input is described by it, so no `{name}`
+  parameter),
   `versions.{title,none,entry}`, `publish.{button,blocked.*,refused.*,success,conflict}` (`blocked.*` and `refused.*` include
   `versionUnreadable`, en and th) and
   `publish.issues.<code>` for every `PUBLISH_ISSUE_CODES` entry, with ICU params `{label}`,
