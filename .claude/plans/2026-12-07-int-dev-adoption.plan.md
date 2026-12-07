@@ -298,3 +298,7 @@ Start M1 only after PR #18 merges.
 | ADR: Form Schema JSON exception + `title` column (D7)                                                       | (b) 3,5,6           | M                 |
 | No cascade from form delete into answers                                                                    | (b) 9               | inside 005        |
 | `reporting` schema + `v1_` views                                                                            | (b) 12              | M, with analytics |
+
+## Converge 1 (M4)
+
+ครบ 2026-12-07
