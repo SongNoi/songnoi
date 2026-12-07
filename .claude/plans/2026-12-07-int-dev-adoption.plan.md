@@ -132,6 +132,11 @@ int work items or inside 004/005).
       CONTRIBUTING, PR template, REVIEW.md updated.
 - [x] **S12 Doctor + dry run** (S) (R1-R11) ทดสอบแยก: `/int:doctor` no ❌; `/int:flow` on `main`
       says "intent" Done: tables pasted in the PR.
+      Result 2026-12-07 (int 0.11.0, branch `chore/int-m3-retire-sdlc`): `/int:doctor` checks 0-9 ✅,
+      10 ⚠️ (detects `next` in `apps/web`; `stack: none` by design), no ❌. `/int:flow` here: plan
+      approved, L, M3 stories ticked → converge (no `## Converge` for M3). Changed from the plan: on
+      `main` after merge `/int:flow` reports this plan (approved, M4 open) → build, not "intent";
+      it says "intent" once M4 lands and the status is `done`. Full tables go in the M3 PR.
 - [ ] **G2-M3** Gate 2
 
 ## Milestone M4: React Hook Form for admin forms (D5 = C)

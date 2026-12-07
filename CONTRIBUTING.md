@@ -11,8 +11,9 @@ Thanks for helping! SongNoi is small on purpose: we prefer a few features that r
 ## Workflow
 
 SongNoi follows the [int-dev](https://github.com/iNT-Mahidol/int-dev) process (ADR 0015): every
-change runs `/int:intent → /int:clarify → /int:plan → /int:analyze → Gate 1 → /int:build →
-/int:converge → /int:verify → Gate 2 → /int:pr`; small changes (size S) skip the plan. Each
+M or L change runs `/int:intent → /int:clarify → /int:plan → /int:analyze → Gate 1 → /int:build →
+/int:converge → /int:verify → Gate 2 → /int:pr`; a small change (size S) runs only
+`/int:intent → /int:build → /int:verify → Gate 2 → /int:pr`, with no plan. Each
 change has one plan file in `.claude/plans/<YYYY-MM-DD>-<slug>.plan.md` (L or unclear changes
 also get a PRD in `.claude/prds/`). The plan's Intent states the roadmap phase (ADR 0006). The
 rules are in [`AGENTS.md`](AGENTS.md) and [`.claude/rules/int.md`](.claude/rules/int.md); the

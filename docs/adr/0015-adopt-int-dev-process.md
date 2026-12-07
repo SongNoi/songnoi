@@ -1,13 +1,13 @@
 # ADR 0015 — Adopt the int-dev process; retire the SongNoi SDLC
 
 Status: Accepted · Date: 2026-12-07 · Work item: `.claude/plans/2026-12-07-int-dev-adoption.plan.md`
-(M3, S11) · Supersedes: constitution §16 (spec-driven), ADR 0006 slicing rule 2 (one work item =
-one `docs/work/NNN-slug/`)
+(M3, S11) · Supersedes: constitution §16-18 (process section), ADR 0006 slicing rules 2 and 5 (one work
+item = one `docs/work/NNN-slug/`, numbered when `/intent` creates it)
 
 ## Context
 
 SongNoi ran its own spec-driven SDLC (`docs/work/README.md`): 11 project skills (`/intent` …
-`/review`, `/constitution`), 8 role agents and a write-scope hook, with four artifacts per work
+`/review`, `/constitution`), 8 role agents and two agent-only hooks (`scoped-write-guard`, `readonly-bash-guard`), with four artifacts per work
 item (`intent.md`, `spec.md`, `plan.md`, `tasks.md`) in `docs/work/<NNN-slug>/`. The int-dev
 standard (version 0.11.0, plugin `int@int-dev`) covers the same steps (intent → clarify → plan →
 analyze → Gate 1 → build → converge → verify → Gate 2 → pr) with one plan file per change, git
@@ -23,7 +23,8 @@ standard for every repo (plan D1 = C, 2026-12-07).
 2. **Constitution §16-18 are retired** (`docs/constitution.md` v2.0.0). Principles 1-15 stay,
    keep their numbers, and an `int.md` override makes every Constitution check and review cover
    them (plan D6 = A).
-3. **Work items live in `.claude/plans/<YYYY-MM-DD>-<slug>.plan.md`**, replacing ADR 0006 rule 2.
+3. **Work items live in `.claude/plans/<YYYY-MM-DD>-<slug>.plan.md`**, replacing ADR 0006 rules 2
+   and 5.
    L or unclear items also get a PRD in `.claude/prds/` with user stories and acceptance criteria;
    M items use the plan's Intent and Requirements (plan D9 = A). The size cap in rule 2 becomes
    int's: plans stay under 40 KB, design detail goes to ADRs or the PRD. ADR 0006's roadmap, its
