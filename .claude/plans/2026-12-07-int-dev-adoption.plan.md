@@ -144,7 +144,7 @@ int work items or inside 004/005).
 Its own milestone after M3 so M1-M3 stay a pure process change; it is the first code change
 run under `/int:*`. Lands before 004 so 004's builder forms start on RHF.
 
-- [ ] **S13 ADR + dependency** (S) (R12) ทดสอบแยก: `pnpm install` clean, `pnpm check:all` green
+- [x] **S13 ADR + dependency** (S) (R12) ทดสอบแยก: `pnpm install` clean, `pnpm check:all` green
       Done: new ADR (next free number) "React Hook Form for admin forms" with why, scope (admin
       forms; sign-in, sign-up and the respondent renderer decided in the ADR) and the zod
       resolver; `react-hook-form` + `@hookform/resolvers` in `apps/web`. Stack forms rule (D2)
