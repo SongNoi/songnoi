@@ -76,12 +76,8 @@ jobs:
             done
           done
 
-      - name: Format
-        run: pnpm format:check
-      - name: Lint (incl. architecture boundaries)
-        run: pnpm lint
-      - name: Typecheck
-        run: pnpm typecheck
+      - name: Format, lint (incl. architecture boundaries), typecheck
+        run: pnpm check:all
       - name: Install Playwright browser
         run: pnpm --filter @songnoi/web exec playwright install --with-deps chromium
       - name: Unit tests
@@ -113,6 +109,26 @@ jobs:
           name: playwright-report
           path: apps/web/test-results
           retention-days: 7
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (pinned, checksum verified)
+        run: |
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $f" | sha256sum -c -
+          tar xzf "$f" gitleaks
+      - name: Scan full history
+        run: ./gitleaks git --redact --verbose
 
   docker:
     name: Docker image

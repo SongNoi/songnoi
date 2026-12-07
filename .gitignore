@@ -15,3 +15,5 @@ apps/web/src/shared/infrastructure/generated
 
 # Vitest browser-mode attachments (failure screenshots)
 .vitest/
+.claude/worktrees/
+.claude/settings.json.bak-int

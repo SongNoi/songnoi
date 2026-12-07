@@ -20,7 +20,7 @@ Bug fixes start with a failing test that reproduces the bug; the fix must not ed
 
 ```bash
 corepack enable
-pnpm install          # also installs git hooks (lefthook)
+pnpm install          # also installs git hooks (lefthook; pre-commit needs gitleaks)
 docker compose up -d postgres
 ```
 
