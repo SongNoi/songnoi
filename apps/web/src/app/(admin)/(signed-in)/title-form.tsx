@@ -1,7 +1,10 @@
 "use client"
 
+import { zodResolver } from "@hookform/resolvers/zod"
 import { useTranslations } from "next-intl"
-import { useId, useState, useTransition, type SubmitEvent } from "react"
+import { useId, useTransition } from "react"
+import { useForm } from "react-hook-form"
+import { z } from "zod"
 import type { AppError } from "@/shared/kernel/app-error"
 import type { ActionResult } from "@/shared/kernel/result"
 import { submitClass } from "../auth-field"
@@ -19,6 +22,11 @@ export function titleErrorKey(error: AppError): { key: string; field: boolean } 
   if (error.code === "NOT_FOUND") return { key: "admin.errors.notFound", field: false }
   return { key: "admin.errors.generic", field: false }
 }
+
+// A UX check only (ADR 0016): saves a round trip; the server checks every title rule again (R6).
+const titleSchema = z.object({
+  title: z.string().refine((title) => title.trim() !== "", "admin.forms.titleErrors.blank"),
+})
 
 /** One labelled title input with its submit button; shared by create and rename (R6, R10, R19). */
 export function TitleForm<T>({
@@ -40,41 +48,44 @@ export function TitleForm<T>({
 }) {
   const t = useTranslations()
   const id = useId()
-  const [error, setError] = useState<{ key: string; field: boolean } | null>(null)
   const [pending, startTransition] = useTransition()
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors },
+  } = useForm({ resolver: zodResolver(titleSchema), defaultValues: { title: defaultValue ?? "" } })
 
-  function onSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const title = (event.currentTarget.elements.namedItem("title") as HTMLInputElement).value
-    // Saves a round trip; the server checks every title rule again (R6).
-    if (title.trim() === "") {
-      setError({ key: "admin.forms.titleErrors.blank", field: true })
-      return
-    }
-    setError(null)
+  const onSubmit = handleSubmit(({ title }) => {
     startTransition(async () => {
       const result = await save(title)
-      if (result.ok) onSaved(result.data)
-      else setError(titleErrorKey(result.error))
+      if (result.ok) {
+        onSaved(result.data)
+        return
+      }
+      const { key, field } = titleErrorKey(result.error)
+      if (field) setError("title", { type: "server", message: key }, { shouldFocus: true })
+      else setError("root.server", { type: "server", message: key })
     })
-  }
+  })
 
-  const describedBy = [hint && `${id}-hint`, error?.field && `${id}-error`].filter(Boolean)
+  const fieldError = errors.title?.message
+  const errorKey = fieldError ?? errors.root?.server?.message
+  const describedBy = [hint && `${id}-hint`, fieldError && `${id}-error`].filter(Boolean)
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-2">
+    <form onSubmit={(event) => void onSubmit(event)} noValidate className="space-y-2">
       <label htmlFor={`${id}-title`} className="block text-sm font-medium">
         {label}
       </label>
       <div className="flex flex-wrap gap-3">
         <input
           id={`${id}-title`}
-          name="title"
           type="text"
-          defaultValue={defaultValue}
           autoComplete="off"
-          aria-invalid={error?.field ? true : undefined}
+          aria-invalid={fieldError ? true : undefined}
           aria-describedby={describedBy.join(" ") || undefined}
-          className="min-w-0 flex-1 basis-64 rounded-md border border-neutral-400 bg-white px-3 py-2 aria-invalid:border-red-700"
+          {...register("title")}
+          className="min-w-0 flex-1 basis-64 rounded-md border border-neutral-600 bg-white px-3 py-2 aria-invalid:border-red-700"
         />
         <button type="submit" disabled={pending} className={submitClass}>
           {pending ? pendingLabel : submit}
@@ -87,7 +98,7 @@ export function TitleForm<T>({
       )}
       {/* Always present, so the message is announced when it appears (R19). */}
       <p id={`${id}-error`} role="alert" className="text-sm text-red-800">
-        {error ? t(error.key) : null}
+        {errorKey ? t(errorKey) : null}
       </p>
     </form>
   )
