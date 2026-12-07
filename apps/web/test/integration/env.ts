@@ -14,3 +14,18 @@ Object.assign(process.env, {
   RESPONDENT_AUTH_SECRET: "test-respondent-secret-0123456789abcd",
   LOG_LEVEL: "error",
 })
+
+/** Creates the database named in `url` when it is missing (scratch and shadow databases). */
+export async function ensureDatabase(url: string) {
+  const { createDb } = await import("@/shared/infrastructure/db")
+  const name = new URL(url).pathname.slice(1)
+  const server = new URL(url)
+  server.pathname = "/postgres"
+  const db = createDb(server.toString())
+  try {
+    const found = await db.$queryRaw<unknown[]>`SELECT 1 FROM pg_database WHERE datname = ${name}`
+    if (found.length === 0) await db.$executeRawUnsafe(`CREATE DATABASE "${name}"`)
+  } finally {
+    await db.$disconnect()
+  }
+}

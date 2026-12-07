@@ -12,6 +12,8 @@ export const EnvSchema = z.object({
   ADMIN_AUTH_SECRET: z.string().min(32),
   /** Signs respondent sessions. Different from the admin secret (ADR 0002). */
   RESPONDENT_AUTH_SECRET: z.string().min(32),
+  /** Set only when a reverse proxy overwrites X-Forwarded-For; else clients could spoof it. */
+  TRUST_PROXY_HEADERS: z.stringbool().default(false),
 })
 
 export type Env = z.infer<typeof EnvSchema>
