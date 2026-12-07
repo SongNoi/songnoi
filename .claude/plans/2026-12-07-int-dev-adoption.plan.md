@@ -137,7 +137,7 @@ int work items or inside 004/005).
       approved, L, M3 stories ticked → converge (no `## Converge` for M3). Changed from the plan: on
       `main` after merge `/int:flow` reports this plan (approved, M4 open) → build, not "intent";
       it says "intent" once M4 lands and the status is `done`. Full tables go in the M3 PR.
-- [ ] **G2-M3** Gate 2
+- [x] **G2-M3** Gate 2
 
 ## Milestone M4: React Hook Form for admin forms (D5 = C)
 
