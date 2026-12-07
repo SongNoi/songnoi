@@ -11,6 +11,13 @@ Approval: owner approved this plan on 2026-12-07, including all 12 "Decisions to
 ADR 0014 (now Accepted). The worker-decided spec items (R11 name rule, R15 delete rule, Flag 9
 additions) are confirmed by this approval.
 
+Revisions after approval (2026-12-07, /analyze fixes the owner instructed; no design change):
+sign-up owner check runs before body validation; titles are stored trimmed and NFC; slug
+insert makes 3 attempts, then `INTERNAL`; e2e uses a per-context `x-forwarded-for`;
+`version_unreadable` blocks publish (disabled button, placeholder title in the version list,
+status compared with the latest version's stored data); "applied migration" means merged to
+`main`; password length counts UTF-16 units (R1).
+
 `@songnoi/schema` and `@songnoi/renderer` are **not touched**, so no changeset is needed. The
 route allow-list and `eslint/architecture.mjs` are **unchanged**.
 
@@ -63,7 +70,9 @@ route allow-list and `eslint/architecture.mjs` are **unchanged**.
 5. **Publish is disabled, with a visible reason,** for "no questions" and "cannot be read" too,
    not only for "no changes" (R14). The server still refuses each case.
 6. **Publish is refused when an earlier version cannot be read** (`version_unreadable`): the
-   history check cannot run. The spec is silent on this case.
+   history check cannot run (R12, AC14). The button is disabled with the reason
+   `publish.blocked.versionUnreadable` (`publishBlocked: "version_unreadable"`), and the version
+   list shows the placeholder title for that version (R16).
 7. **Create and rename are inline forms; delete is a native `<dialog>`** (`showModal()`, which
    gives focus in, Escape, and focus back to the trigger).
 8. **Upgrade with two or more admins** stops with a message. Prisma then records the migration as
@@ -224,7 +233,8 @@ How the race resolves:
   reorders object keys.
 - `formStatus(draft, latest)` gives `{ kind: "draft_only" }` or
   `{ kind: "published", version, changes: boolean | null }`; `changes` is `null` when the draft
-  cannot be read (R9).
+  cannot be read (R9). A readable draft is compared with the latest version's stored data only;
+  an unreadable earlier version does not change the status (spec N1).
 - `confirmationName(draft, versions, placeholder)` follows R11's order: draft title, else the
   latest readable version's title, else the placeholder.
 - `PUBLISH_ISSUE_CODES`: every code `checkVersionHistory` can return (`field_type_changed`,
@@ -307,9 +317,11 @@ unreachable. Publish runs in this order, writing nothing until the last step:
   `updatedAt desc`. Each row is `{ id, title, language, unreadable, status, updatedAt }`.
 - `getFormPage(ownerId, formId, placeholder)` adds:
   - `questionCount`;
-  - `versions` (newest first: `{ version, title, publishedAt }`, title from the parsed version);
+  - `versions` (newest first: `{ version, title, publishedAt }`, title from the parsed version,
+    or the placeholder when that version cannot be read);
   - `confirmName` and `hasVersions`;
-  - `publishBlocked`: `null | "draft_unreadable" | "no_questions" | "no_changes"`.
+  - `publishBlocked`: `null | "draft_unreadable" | "version_unreadable" | "no_questions" |
+"no_changes"`.
 
   It returns `null` when the form is not found, and the page calls `notFound()`.
 
@@ -387,7 +399,8 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   row is `unreadable`, R9), `unreadable`,
   `placeholderTitle`, `updated`.
 - `admin.form.*`: `questions` (ICU plural), `rename.*`, `delete.*` (`{name}`),
-  `versions.{title,none,entry}`, `publish.{button,blocked.*,refused.*,success,conflict}` and
+  `versions.{title,none,entry}`, `publish.{button,blocked.*,refused.*,success,conflict}` (`blocked.*` and `refused.*` include
+  `versionUnreadable`, en and th) and
   `publish.issues.<code>` for every `PUBLISH_ISSUE_CODES` entry, with ICU params `{label}`,
   `{version}`, `{previousType}`, `{type}`, `{previousStoreAs}`, `{storeAs}` and `{properties}`.
 - `admin.errors.{generic,notFound}`.
@@ -434,9 +447,12 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   - It then asserts one `200`, N−1 `403 ADMIN_SIGN_UP_CLOSED`, and 1/1/1/1 rows in
     `admin_user`/`admin_account`/`admin_session`/`workspace`.
   - Each N repeats 3 rounds (truncate between rounds), so one lucky interleaving cannot pass it.
-- **DB drift:** `test/integration/db-drift.test.ts` runs `pnpm db:check` and asserts exit 0, then
-  queries `pg_catalog` (`pg_constraint`, `pg_proc`, `pg_trigger`) for `admin_user_is_owner_check`,
-  both `songnoi_*` functions and both triggers, so a regenerated migration that drops them fails.
+- **DB drift:** `test/integration/db-drift.test.ts` (T003) always runs both assertions: `pnpm
+--filter @songnoi/web db:check` exits 0, and `pg_catalog` (`pg_constraint`, `pg_proc`,
+  `pg_trigger`, `pg_indexes`, `pg_tables`) holds `admin_user_is_owner_check`, both `songnoi_*`
+  functions, both triggers, the `isOwner` unique index and the `workspace`, `form`, `form_version`
+  tables, so a regenerated migration that drops any of them fails. Reported drift for the CHECK or
+  triggers fails the test: stop and revise ADR 0014.
 - **AC5 upgrade:**
   - The test creates a `songnoi_upgrade_test` database if missing and resets `public` per case.
   - It runs the auth migration and then the new migration with
@@ -499,8 +515,8 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   confirmation name, `withTitle`.
 - `test/unit/forms-use-cases.test.ts` — fake repository: slug retry, publish order and refusals,
   conflict.
-- `test/unit/publish-messages.test.ts` — every `PUBLISH_ISSUE_CODES` and refusal has `en`/`th`
-  text that formats with its params and shows the label.
+- `test/unit/publish-messages.test.ts` (T031) — every `PUBLISH_ISSUE_CODES` and refusal has
+  `en`/`th` text that formats with its params and shows the label.
 - `e2e/global-setup.ts` — new (`songnoi_e2e`).
 - `e2e/admin.spec.ts` — new, serial flow (AC4, AC16 UI, AC18 UI, AC19, AC20).
 - `e2e/smoke.spec.ts` — locale tests run on `/sign-in` and assert only `lang` and persistence;
@@ -530,8 +546,7 @@ Each step is one or two commits with its tests first. Estimate: **39 tasks**, in
    `owner-bootstrap.test.ts` (AC1 race N = 2 and N = 10, 3 rounds each; AC2 valid, invalid and
    empty bodies; AC6 credentials, limiter and sign-out);
    `auth-isolation.test.ts` green.
-3. **Forms domain** (3): `form.ts` and `forms-domain.test.ts` (AC8 grapheme part);
-   `publish-messages.test.ts` scaffold.
+3. **Forms domain** (3): `form.ts` and `forms-domain.test.ts` (AC8 grapheme part).
 4. **Use cases** (3): `forms.ts` and `forms-use-cases.test.ts` (slug retry, publish refusals and
    order, conflict).
 5. **Adapter, composition, actions** (5): repository, `composition.ts`, `forms/actions.ts`,
@@ -541,7 +556,7 @@ Each step is one or two commits with its tests first. Estimate: **39 tasks**, in
    `(signed-in)` layout and sign-out, the `admin.auth.*` keys.
 8. **Forms UI** (6): list, empty state and create; form page and version list; `LocalTime`;
    rename; publish with issues; delete dialog; `admin.forms.*` and `admin.form.*` keys; CSS;
-   `publish-messages.test.ts` complete (AC14, AC19).
+   `publish-messages.test.ts` (AC14 message part, AC19; T031).
 9. **E2E** (4): e2e database, global setup, CI and the per-test `x-forwarded-for` fixture; `admin.spec.ts` onboarding (AC4) and the `th`
    flow with BE year (AC19); axe and keyboard (AC20); smoke update.
 10. **Close-out** (1): ADR 0014 status follows the owner's decision; plan and tasks divergence
@@ -574,25 +589,25 @@ and **003b forms and publish**.
 
 ## Proof
 
-| AC   | Proof                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC1  | `test/integration/owner-bootstrap.test.ts` "concurrent first sign-ups" (N = 2, N = 10, 3 rounds each; barrier proves all N reached the insert; one 200, N−1 403 `ADMIN_SIGN_UP_CLOSED`; 1 user, 1 account, 1 session, 1 workspace)                                                                                                                                                                          |
-| AC2  | `owner-bootstrap.test.ts` "second sign-up": raw `Request` to `/api/auth/admin/sign-up/email` with a valid, an invalid and an empty body each gives 403 `ADMIN_SIGN_UP_CLOSED` (never 400), the four counts are unchanged, the body text does not match `/invit/i`; respondent sign-up gives 200                                                                                                             |
-| AC3  | `test/integration/form-version-guard.test.ts` "UPDATE is rejected": `$executeRawUnsafe` `UPDATE` of `id`, `schema`, `version`, `publishedAt` and `formId`, each rejected; row equal before and after                                                                                                                                                                                                        |
-| AC4  | `e2e/admin.spec.ts` "onboarding": fresh instance; blank name, invalid email and 7-character password each show a message; sign-up lands on the empty list signed in; `/sign-up` then leads to `/sign-in`                                                                                                                                                                                                    |
-| AC5  | `test/integration/upgrade-migration.test.ts` (0 admins: tables, no workspace; 1: workspace for that admin; 2: the command fails with the message, `to_regclass('workspace') IS NULL`, both admins intact)                                                                                                                                                                                                   |
-| AC6  | `owner-bootstrap.test.ts` "sign-in": unknown email and wrong password give the same status, code and message; with `rateLimit: true` and `x-forwarded-for`, the 4th attempt in 10 s gives 429; `signOut` action ends the session and `requireAdminPage()` throws a redirect to `/sign-in`                                                                                                                   |
-| AC7  | `test/integration/forms-actions.test.ts` "auth boundary" (each of the 5 actions with no cookie and with a respondent cookie → `UNAUTHORIZED`, row counts unchanged; unknown id → `NOT_FOUND`); `test/unit/route-allowlist.test.ts` unchanged; `pnpm lint`                                                                                                                                                   |
-| AC8  | `forms-actions.test.ts` "create" (locale `th`: draft parses, title given as `"  <Thai NFD>  "` stored trimmed and NFC, `meta.language` `th`, no fields, workspace, 0 versions, slug `^[A-Za-z0-9_-]{12}$`); `test/unit/forms-domain.test.ts` (blank, 200 Thai graphemes accepted, 201 refused)                                                                                                              |
-| AC9  | `form-version-guard.test.ts` "slug unique" (raw insert with an existing slug rejected); `forms-actions.test.ts` slug unchanged after rename and publish; `test/unit/forms-use-cases.test.ts` "slug collision retried"                                                                                                                                                                                       |
-| AC10 | `forms-queries.test.ts` "unreadable draft" (listed with `unreadable: true`, placeholder, no raw JSON field; status `draftUnreadable` without versions and `publishedDraftUnreadable` with them, both rendered in `en` and `th` by `publish-messages.test.ts`); `forms-actions.test.ts` rename and publish refused (`draft_unreadable`), delete with the readable version's title, then with the placeholder |
-| AC11 | `test/integration/forms-queries.test.ts` "statuses and order" (three seeded forms; `draft_only`, `published v2`, `published v1 + changes`; `updatedAt desc`; empty list)                                                                                                                                                                                                                                    |
-| AC12 | `forms-actions.test.ts` "rename" (only `meta.title` changes in the stored draft, version titles unchanged, status gains and then loses changes)                                                                                                                                                                                                                                                             |
-| AC13 | `forms-actions.test.ts` "delete" (never-published removed without a name; published: missing or wrong name refused; `"  <Thai title>  "` accepted, form and versions gone)                                                                                                                                                                                                                                  |
-| AC14 | `forms-actions.test.ts` "publish refusals" (`no_questions`; `field_type_changed` with label; 0 versions written); `test/unit/publish-messages.test.ts` renders that issue in `en` and `th` with the label                                                                                                                                                                                                   |
-| AC15 | `forms-actions.test.ts` "publish" (v1 then v2, `publishedAt` set, `schema` equals the parsed draft, draft unchanged; two concurrent `publishForm` calls → one new version, the other `CONFLICT` or `no_changes`)                                                                                                                                                                                            |
-| AC16 | `forms-actions.test.ts` forced publish without changes refused, no row; `forms-queries.test.ts` `publishBlocked: "no_changes"`; `e2e/admin.spec.ts` button disabled with the reason visible                                                                                                                                                                                                                 |
-| AC17 | `form-version-guard.test.ts` "single DELETE rejected" (raw SQL, row still there) and "form delete cascades" (versions gone); `forms-actions.test.ts` asserts the exported actions are exactly `createForm`, `renameForm`, `deleteForm`, `publishForm`                                                                                                                                                       |
-| AC18 | `forms-queries.test.ts` versions newest first with number, `publishedAt` and title, and "not published yet" as an empty list; `e2e/admin.spec.ts` time text in `Asia/Bangkok`                                                                                                                                                                                                                               |
-| AC19 | `test/unit/messages-parity.test.ts`; `publish-messages.test.ts` (every `PUBLISH_ISSUE_CODES` and refusal key in `en` and `th`); `e2e/admin.spec.ts` main flow in `th`, version date shows a BE year (e.g. `2569`)                                                                                                                                                                                           |
-| AC20 | `e2e/admin.spec.ts` axe (`en`, `th`) on sign-up, sign-in, list, form page and open delete dialog; keyboard-only create, rename, publish and delete; focus returns to the Delete trigger after cancel                                                                                                                                                                                                        |
+| AC   | Proof                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC1  | `test/integration/owner-bootstrap.test.ts` "concurrent first sign-ups" (N = 2, N = 10, 3 rounds each; barrier proves all N reached the insert; one 200, N−1 403 `ADMIN_SIGN_UP_CLOSED`; 1 user, 1 account, 1 session, 1 workspace)                                                                                                                                                                                                                                                                                         |
+| AC2  | `owner-bootstrap.test.ts` "second sign-up": raw `Request` to `/api/auth/admin/sign-up/email` with a valid, an invalid and an empty body each gives 403 `ADMIN_SIGN_UP_CLOSED` (never 400), the four counts are unchanged, the body text does not match `/invit/i`; respondent sign-up gives 200                                                                                                                                                                                                                            |
+| AC3  | `test/integration/form-version-guard.test.ts` "UPDATE is rejected": `$executeRawUnsafe` `UPDATE` of `id`, `schema`, `version`, `publishedAt` and `formId`, each rejected; row equal before and after                                                                                                                                                                                                                                                                                                                       |
+| AC4  | `e2e/admin.spec.ts` "onboarding": fresh instance; blank name, invalid email and 7-character password each show a message; sign-up lands on the empty list signed in; `/sign-up` then leads to `/sign-in`                                                                                                                                                                                                                                                                                                                   |
+| AC5  | `test/integration/upgrade-migration.test.ts` (0 admins: tables, no workspace; 1: workspace for that admin; 2: the command fails with the message, `to_regclass('workspace') IS NULL`, both admins intact)                                                                                                                                                                                                                                                                                                                  |
+| AC6  | `owner-bootstrap.test.ts` "sign-in": unknown email and wrong password give the same status, code and message; with `rateLimit: true` and `x-forwarded-for`, the 4th attempt in 10 s gives 429; `signOut` action ends the session and `requireAdminPage()` throws a redirect to `/sign-in`                                                                                                                                                                                                                                  |
+| AC7  | `test/integration/forms-actions.test.ts` "auth boundary" (each of the 5 actions with no cookie and with a respondent cookie → `UNAUTHORIZED`, row counts unchanged; unknown id → `NOT_FOUND`); `test/unit/route-allowlist.test.ts` unchanged; `pnpm lint`                                                                                                                                                                                                                                                                  |
+| AC8  | `forms-actions.test.ts` "create" (locale `th`: draft parses, title given as `"  <Thai NFD>  "` stored trimmed and NFC, `meta.language` `th`, no fields, workspace, 0 versions, slug `^[A-Za-z0-9_-]{12}$`); `test/unit/forms-domain.test.ts` (blank, 200 Thai graphemes accepted, 201 refused)                                                                                                                                                                                                                             |
+| AC9  | `form-version-guard.test.ts` "slug unique" (raw insert with an existing slug rejected); `forms-actions.test.ts` slug unchanged after rename and publish; `test/unit/forms-use-cases.test.ts` "slug collision retried"                                                                                                                                                                                                                                                                                                      |
+| AC10 | `forms-queries.test.ts` (T022) "unreadable draft" (listed with `unreadable: true`, placeholder, no raw JSON field; status `draftUnreadable` without versions and `publishedDraftUnreadable` with them; the same test reads `en.json` and `th.json` and asserts the status and `admin.errors` keys and the two `th` texts); `forms-actions.test.ts` (T021, T032) rename refused, publish refused with `draft_unreadable` and with `version_unreadable`, delete with the readable version's title, then with the placeholder |
+| AC11 | `test/integration/forms-queries.test.ts` "statuses and order" (three seeded forms; `draft_only`, `published v2`, `published v1 + changes`; `updatedAt desc`; empty list)                                                                                                                                                                                                                                                                                                                                                   |
+| AC12 | `forms-actions.test.ts` "rename" (only `meta.title` changes, stored trimmed and NFC; version titles unchanged); `forms-queries.test.ts` (T022: rename, then rename back with a padded NFD copy of the published title, status gains and then loses changes)                                                                                                                                                                                                                                                                |
+| AC13 | `forms-actions.test.ts` "delete" (never-published removed without a name; published: missing or wrong name refused; `"  <Thai title NFD>  "` accepted, form and versions gone)                                                                                                                                                                                                                                                                                                                                             |
+| AC14 | `forms-actions.test.ts` "publish refusals" (`no_questions`; `field_type_changed` with label; `version_unreadable`; 0 versions written); `test/unit/publish-messages.test.ts` (T031) renders that issue in `en` and `th` with the label                                                                                                                                                                                                                                                                                     |
+| AC15 | `forms-actions.test.ts` "publish" (v1 then v2, `publishedAt` set, `schema` equals the parsed draft, draft unchanged; two concurrent `publishForm` use-case calls with a `formVersion.create` barrier, so both reach the insert → exactly one new version, the other exactly `CONFLICT`: the barrier makes both pass the `no_changes` check before either inserts, so `no_changes` cannot occur; 5 repeats)                                                                                                                 |
+| AC16 | `forms-actions.test.ts` forced publish without changes refused, no row; `forms-queries.test.ts` `publishBlocked: "no_changes"`; `e2e/admin.spec.ts` button disabled with the reason visible                                                                                                                                                                                                                                                                                                                                |
+| AC17 | `form-version-guard.test.ts` "single DELETE rejected" (raw SQL, row still there) and "form delete cascades" (versions gone); `forms-actions.test.ts` asserts the exported actions are exactly `createForm`, `renameForm`, `deleteForm`, `publishForm`                                                                                                                                                                                                                                                                      |
+| AC18 | `forms-queries.test.ts` versions newest first with number, `publishedAt` and title, and "not published yet" as an empty list; `e2e/admin.spec.ts` time text in `Asia/Bangkok`                                                                                                                                                                                                                                                                                                                                              |
+| AC19 | `test/unit/messages-parity.test.ts`; `publish-messages.test.ts` (every `PUBLISH_ISSUE_CODES` and refusal key in `en` and `th`); `e2e/admin.spec.ts` main flow in `th`, version date shows a BE year (e.g. `2569`)                                                                                                                                                                                                                                                                                                          |
+| AC20 | `e2e/admin.spec.ts` axe (`en`, `th`) on sign-up, sign-in, list, form page and open delete dialog; keyboard-only create, rename, publish and delete; focus returns to the Delete trigger after cancel                                                                                                                                                                                                                                                                                                                       |

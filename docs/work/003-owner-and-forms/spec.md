@@ -78,7 +78,8 @@ Each requirement lists the stories it serves.
 
 - **R1 — Owner sign-up** (US1). While no admin exists, the admin sign-up page asks for a name, an
   email and a password, and creates the owner. The name must not be blank, the email must be valid,
-  and the password must be 8 to 128 characters long. No email verification (ADR 0010). The owner is
+  and the password must be 8 to 128 characters long, counted in UTF-16 code units as the auth
+  library counts them (unlike titles, which count graphemes). No email verification (ADR 0010). The owner is
   signed in right after sign-up and lands on the form list.
 - **R2 — Atomic bootstrap** (US1). Creating the owner, their credentials and the workspace succeeds
   or fails as one unit. The database itself ensures that at most one admin and at most one workspace
@@ -127,7 +128,8 @@ Each requirement lists the stories it serves.
   (no unpublished changes), or "published vN, unpublished changes". When the draft cannot be read
   (R8), status is "draft cannot be read" (`th`: "อ่านฉบับร่างไม่ได้") if never published, or
   "published vN, draft cannot be read" (`th`: "เผยแพร่ vN แล้ว, อ่านฉบับร่างไม่ได้"), where N is the
-  latest version number. The updated time is the latest
+  latest version number. A readable draft is compared with the latest version's stored data as
+  usual, even when an earlier version cannot be read. The updated time is the latest
   change to the draft or the latest publish. The most recently updated form comes first. With no
   forms, the list shows an empty state with a create action. There is no pagination in MVP (Flag 6).
 - **R10 — Rename** (US2). Rename changes only the draft's `meta.title`, with the same title rules as
@@ -148,7 +150,9 @@ Each requirement lists the stories it serves.
 - **R12 — Publish checks** (US3). Publish reads the draft (R8) and refuses it, with a clear message,
   if it has no questions. It then runs `checkVersionHistory` against every earlier version of the
   form. If any check fails, nothing is written. The owner sees each problem in the UI language,
-  naming the affected question by its label.
+  naming the affected question by its label. If any earlier version cannot be read, Publish is
+  disabled with the visible reason "An earlier version cannot be read" (`th`:
+  "อ่านเวอร์ชันก่อนหน้าไม่ได้"), and the server refuses it too; nothing is written.
 - **R13 — Publish creates the next version** (US3). A successful publish creates version n + 1 (the
   first publish creates version 1). It records the parsed draft and the publish time. The draft is
   left unchanged. Version numbers are unique per form and have no gaps. Two publishes running at the
@@ -163,7 +167,8 @@ Each requirement lists the stories it serves.
   version while its form still exists, even a delete issued directly in SQL. Versions disappear only
   when the whole form is deleted (R11).
 - **R16 — Version list** (US3). The form page lists the form's versions, newest first. Each entry
-  shows its number, its publish time and the title that version was published with. A form that was
+  shows its number, its publish time and the title that version was published with; a version that
+  cannot be read shows the placeholder title. A form that was
   never published shows "not published yet". The list is read-only: there is no restore, rollback or
   content view in this item.
 
@@ -238,7 +243,7 @@ Each requirement lists the stories it serves.
 
 - Title: 200 graphemes. A Thai base letter with its vowel and tone marks counts as one, so 200 is
   accepted and 201 is refused (R6, R10). The Form Schema has no title maximum (Flag 7).
-- Password: 8 to 128 characters (R1).
+- Password: 8 to 128 UTF-16 code units, not graphemes (R1).
 - Slug: 12 characters, 72 random bits (R7).
 - Form list and version list: not paginated in MVP (Flag 6).
 - One admin and one workspace per instance in MVP (R2).
@@ -299,7 +304,10 @@ invitations and multiple workspaces stay in Phase 3.
       decomposed (NFD) marks, and then removes the form and every version. (R11)
 - [ ] **AC14** Publish refusals: a draft with no questions is refused. A draft that changes a v1
       question's type is refused with `field_type_changed`, shown in `en` and `th` with the question
-      label. No version is written in either case. (R12, R18)
+      label. No version is written in either case. A readable draft whose form has an unreadable
+      earlier version shows its normal list status and the placeholder title for that version in
+      the version list; Publish is disabled with "An earlier version cannot be read" (`en` and
+      `th`), and a forced publish is refused by the server. (R9, R12, R16, R18)
 - [ ] **AC15** Publish creates v1, then v2 after a change. Each has a publish time, its schema
       equals the parsed draft, and the draft is unchanged. Two concurrent publishes of one changed
       draft create exactly one new version. (R13)
@@ -391,3 +399,9 @@ The answers below resolve `/analyze` findings. They are worker-decided under the
   included: id, schema, version number, publish time, form. (R15, AC3)
 - Q: F1 — once an owner exists, does an invalid sign-up body get a validation error or 403? → A:
   Always 403 forbidden, whatever the body holds, and nothing is written. (R3, AC2)
+- Q: N1 — a readable draft whose form has an unreadable earlier version? → A: List status is
+  computed as usual (draft vs the latest version's stored data); the version list shows the
+  placeholder title for that version; Publish is disabled with "An earlier version cannot be read"
+  (`th` "อ่านเวอร์ชันก่อนหน้าไม่ได้") and the server refuses it. (R9, R12, R16, AC14)
+- Q: N9 — how are password length limits counted? → A: In UTF-16 code units, as the auth library
+  does, unlike titles (graphemes). (R1, Limits)
