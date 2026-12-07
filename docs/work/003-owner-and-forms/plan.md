@@ -47,8 +47,8 @@ route allow-list and `eslint/architecture.mjs` are **unchanged**.
    - An `AFTER INSERT ON admin_user` trigger creates the workspace in the same statement.
    - Better Auth's Prisma adapter runs with `transaction: true`, so user, credential, session and
      workspace commit together.
-   - Better Auth endpoint hooks only validate the body and map a failure to `403`. The `count()`
-     hook is removed.
+   - Better Auth endpoint hooks check for an owner first (`403` whatever the body holds, R3), then
+     validate the body, and map a race loser's failure to `403`. The `count()` hook is removed.
 2. **Immutability trigger (ADR 0014):** `UPDATE` on `form_version` always fails. `DELETE` fails
    while the parent `form` row exists. The database owner role can still bypass it by disabling
    triggers; this guards against app bugs and stray SQL, not a hostile DBA.
@@ -57,7 +57,9 @@ route allow-list and `eslint/architecture.mjs` are **unchanged**.
    UI hits the same guard as a direct request. Sign-out is a Server Action (R17).
 4. **Rate limit = Better Auth's built-in rule:** 3 requests per 10 s per client IP on
    `/sign-in/*` and `/sign-up/*`, production only. It counts all attempts, not only failed ones.
-   Without a forwarded client IP, all clients share one bucket.
+   Without a forwarded client IP, all clients share one bucket. E2E runs the production build with
+   the limiter on and stays deterministic by giving each test its own client IP (see Tests and
+   tools); no env flag or test-only bypass exists.
 5. **Publish is disabled, with a visible reason,** for "no questions" and "cannot be read" too,
    not only for "no changes" (R14). The server still refuses each case.
 6. **Publish is refused when an earlier version cannot be read** (`version_unreadable`): the
@@ -81,7 +83,7 @@ route allow-list and `eslint/architecture.mjs` are **unchanged**.
 ```
 /sign-up (client form, sign-up Zod check)
   └─POST /api/auth/admin/sign-up/email──▶ adminAuth
-       hooks.before: body invalid → 400 · owner exists → 403 ADMIN_SIGN_UP_CLOSED
+       hooks.before: owner exists → 403 ADMIN_SIGN_UP_CLOSED (any body) · body invalid → 400
        prisma.$transaction: INSERT admin_user ─trigger▶ INSERT workspace
                             INSERT admin_account · INSERT admin_session   (+ Set-Cookie)
        hooks.after: failed and owner exists → 403 ADMIN_SIGN_UP_CLOSED   (race loser)
@@ -167,12 +169,14 @@ Changes in `modules/auth/admin/instance.ts` (`createAdminAuth(db, env, { rateLim
 - `database: prismaAdapter(db, { provider: "postgresql", transaction: true })`.
 - `emailAndPassword: { enabled: true, minPasswordLength: 8, maxPasswordLength: 128 }`. Auto
   sign-in stays on (R1).
-- `hooks.before` (path `/sign-up/email`):
-  - `ownerSignUpInput.safeParse(ctx.body)` (name trimmed not blank, email, password 8–128),
-    else `APIError("BAD_REQUEST", { code: "VALIDATION_FAILED" })`;
-  - then `if (await hasOwner(db)) throw closed()`.
+- `hooks.before` (path `/sign-up/email`), in this order:
+  - first `if (await hasOwner(db)) throw closed()`, before the body is looked at, so a valid,
+    invalid or empty body all get the same `403` once an owner exists (R3, AC2);
+  - then `ownerSignUpInput.safeParse(ctx.body)` (name trimmed not blank, email, password 8–128),
+    else `APIError("BAD_REQUEST", { code: "VALIDATION_FAILED" })`.
 - `hooks.after` (same path): if `ctx.context.returned` is an `APIError` and
-  `await hasOwner(db)`, then `throw closed()`.
+  `await hasOwner(db)`, then `throw closed()`. This covers race losers and also any error Better
+  Auth raises on its own body checks, so no non-403 answer leaks once an owner exists.
 - `closed()` = `APIError("FORBIDDEN", { code: "ADMIN_SIGN_UP_CLOSED", message })`, with the
   message "Admin sign-up is closed: this SongNoi instance already has an owner." It does not
   mention invitations; the UI shows `admin.auth.signUp.closed` by code.
@@ -207,8 +211,11 @@ How the race resolves:
 
 - `fieldRegistry = createFieldRegistry(builtInFields)` and
   `readSchema(raw: unknown) = parseFormSchema(raw, fieldRegistry)`.
-- `titleProblem(title): "blank" | "too_long" | undefined`: checked after `trim()`, too long when
-  `countGraphemes > 200` (R6, R10).
+- `normalizeName(s) = s.trim().normalize("NFC")`. Create and rename store
+  `normalizeName(input)` as `meta.title` (R6, R10); delete compares
+  `normalizeName(typed) === normalizeName(confirmName)` (R11).
+- `titleProblem(title): "blank" | "too_long" | undefined`: checked on `normalizeName(title)`, too
+  long when `countGraphemes > 200`, so the length counts the stored title (R6, R10).
 - `newDraft(title, language)` gives a v1 draft (`schemaVersion: CURRENT_SCHEMA_VERSION`,
   `meta: { title, language }`, `fields: []`).
 - `withTitle(raw, title)` copies `raw` and replaces only `meta.title`. The draft stays as written;
@@ -220,7 +227,6 @@ How the race resolves:
   cannot be read (R9).
 - `confirmationName(draft, versions, placeholder)` follows R11's order: draft title, else the
   latest readable version's title, else the placeholder.
-- `normalizeName(s) = s.trim().normalize("NFC")`.
 - `PUBLISH_ISSUE_CODES`: every code `checkVersionHistory` can return (`field_type_changed`,
   `field_kind_changed`, `field_config_incompatible`, `unknown_field_type`, `invalid`,
   `duplicate`). `satisfies readonly IssueCode[]`.
@@ -257,12 +263,17 @@ Errors are `AppException`s. The client picks i18n keys from `code` and `details`
     wrong typed name (R11);
   - `{ reason: "no_questions" | "no_changes" | "version_unreadable" }` (R12, R14);
   - `{ reason: "history", issues: [{ code, params, label }] }`, where `label` comes from the
-    draft field with that `fieldId` (R12).
+    draft field with that `fieldId` (R12). An issue with no `fieldId`, or one that matches no
+    draft field (a form-level message), gets `label: null`; the UI then passes
+    `admin.form.publish.issues.formLabel` ("this form" / "แบบฟอร์มนี้") as `{label}`.
 - `CONFLICT` ("try again") for the publish race: `addVersion` sees unique violation `P2002` on
   `(formId, version)` (R13).
 
-Create retries `generateId()` up to 3 times on `"slug_taken"`, then throws (R7). Publish runs in
-this order, writing nothing until the last step:
+Create makes up to **3 insert attempts in total**, each with a fresh `generateId()`. A
+`"slug_taken"` on attempt 1 or 2 is retried silently, so a collision never reaches the owner (R7).
+Only if attempt 3 also collides does it throw `AppException` `INTERNAL` ("Could not create the
+form."), which the client shows as `admin.errors.generic`; with 64^12 slugs this is practically
+unreachable. Publish runs in this order, writing nothing until the last step:
 
 1. read the form;
 2. parse the draft;
@@ -357,7 +368,9 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
     `aria-describedby`; shows issues as a list on refusal;
   - `delete-form-dialog.tsx`: native `<dialog>` naming the form. When `hasVersions`, a typed-name
     input keeps Delete disabled until
-    `typed.trim().normalize("NFC") === confirmName.normalize("NFC")`. The server checks again.
+    `typed.trim().normalize("NFC") === confirmName.trim().normalize("NFC")`, the same
+    normalisation as `normalizeName` (inlined, as UI does not import `domain`). The server checks
+    again.
 - `local-time.tsx` (client): `Intl.DateTimeFormat` with the UI locale (`dateStyle` medium,
   `timeStyle` short) in the browser's zone, read through `useSyncExternalStore`, so the server snapshot is
   the ISO fallback and there is no hydration mismatch.
@@ -368,7 +381,10 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   `signIn.invalidCredentials`, `signIn.rateLimited` (`{seconds}`) and the field errors
   `nameRequired`, `emailInvalid`, `passwordLength`.
 - `admin.forms.*`: list, empty state, create, `titleErrors.{blank,tooLong}`,
-  `status.{draftOnly,published,publishedChanges}` (`{version}`), `unreadable`,
+  `status.{draftOnly,published,publishedChanges,draftUnreadable,publishedDraftUnreadable}`
+  (`{version}`; the last two are "draft cannot be read" / "อ่านฉบับร่างไม่ได้" and "published
+  v{version}, draft cannot be read" / "เผยแพร่ v{version} แล้ว, อ่านฉบับร่างไม่ได้", picked when the
+  row is `unreadable`, R9), `unreadable`,
   `placeholderTitle`, `updated`.
 - `admin.form.*`: `questions` (ICU plural), `rename.*`, `delete.*` (`{name}`),
   `versions.{title,none,entry}`, `publish.{button,blocked.*,refused.*,success,conflict}` and
@@ -417,6 +433,10 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
     reached the insert, which proves N open transactions met at the unique index.
   - It then asserts one `200`, N−1 `403 ADMIN_SIGN_UP_CLOSED`, and 1/1/1/1 rows in
     `admin_user`/`admin_account`/`admin_session`/`workspace`.
+  - Each N repeats 3 rounds (truncate between rounds), so one lucky interleaving cannot pass it.
+- **DB drift:** `test/integration/db-drift.test.ts` runs `pnpm db:check` and asserts exit 0, then
+  queries `pg_catalog` (`pg_constraint`, `pg_proc`, `pg_trigger`) for `admin_user_is_owner_check`,
+  both `songnoi_*` functions and both triggers, so a regenerated migration that drops them fails.
 - **AC5 upgrade:**
   - The test creates a `songnoi_upgrade_test` database if missing and resets `public` per case.
   - It runs the auth migration and then the new migration with
@@ -428,6 +448,13 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
     Prisma client on the e2e database.
   - The context uses `timezoneId: "Asia/Bangkok"`. Axe runs with `@axe-core/playwright` (already
     a dev dependency).
+  - **Rate limit (production build, limiter on):** a Playwright fixture gives each test's browser
+    context its own `extraHTTPHeaders: { "x-forwarded-for": "10.<worker>.<test>.1" }`. Better Auth
+    already keys the limiter on the first `x-forwarded-for` entry by default, so each test gets its
+    own 3-per-10 s bucket and no test makes more than 3 auth posts. No env var, config flag or
+    production code change is needed; production behaviour is exactly as shipped. The first step-9
+    task confirms `next start` passes a client-sent `x-forwarded-for` through: if it did not, all
+    contexts would share one bucket and the serial flow would hit `429`, failing loudly.
 
 ## Files to touch
 
@@ -463,6 +490,7 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 - `test/integration/owner-bootstrap.test.ts` — AC1, AC2, AC6.
 - `test/integration/upgrade-migration.test.ts` — AC5.
 - `test/integration/form-version-guard.test.ts` — AC3, AC9 constraint, AC17.
+- `test/integration/db-drift.test.ts` — new: `db:check` exit 0 plus `pg_catalog` objects (ADR 0014).
 - `test/integration/forms-actions.test.ts` — AC7, AC8, AC10, AC12–AC16.
 - `test/integration/forms-queries.test.ts` — AC10 list, AC11, AC16 view, AC18.
 - `test/integration/auth-isolation.test.ts` — check only; expected unchanged (`TRUNCATE … CASCADE`
@@ -479,6 +507,7 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   the 404 test stays.
 - `playwright.config.ts` — `globalSetup`, `E2E_DATABASE_URL` (default `…/songnoi_e2e`),
   `timezoneId`.
+- `e2e/fixtures.ts` — new: per-test `x-forwarded-for` context header (rate-limit buckets).
 
 **Repo**
 
@@ -492,13 +521,14 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 
 ## Order
 
-Each step is one or two commits with its tests first. Estimate: **38 tasks**, inside ADR 0006's 40.
+Each step is one or two commits with its tests first. Estimate: **39 tasks**, inside ADR 0006's 40.
 
-1. **Schema and migration** (5): models, migration written once (via `migrate diff --script` +
-   SQL), `db:check`; `form-version-guard.test.ts` (AC3, AC17, AC9 constraint);
-   `upgrade-migration.test.ts` (AC5).
+1. **Schema and migration** (6): models, migration written once (via `migrate diff --script` +
+   SQL), `db:check`; `db-drift.test.ts`; `form-version-guard.test.ts` (AC3, AC17, AC9
+   constraint); `upgrade-migration.test.ts` (AC5).
 2. **Owner bootstrap** (5): `sign-up-input.ts`, instance changes, `signOutAdmin`, `hasOwner`;
-   `owner-bootstrap.test.ts` (AC1 race 2/10, AC2, AC6 credentials, limiter and sign-out);
+   `owner-bootstrap.test.ts` (AC1 race N = 2 and N = 10, 3 rounds each; AC2 valid, invalid and
+   empty bodies; AC6 credentials, limiter and sign-out);
    `auth-isolation.test.ts` green.
 3. **Forms domain** (3): `form.ts` and `forms-domain.test.ts` (AC8 grapheme part);
    `publish-messages.test.ts` scaffold.
@@ -512,7 +542,7 @@ Each step is one or two commits with its tests first. Estimate: **38 tasks**, in
 8. **Forms UI** (6): list, empty state and create; form page and version list; `LocalTime`;
    rename; publish with issues; delete dialog; `admin.forms.*` and `admin.form.*` keys; CSS;
    `publish-messages.test.ts` complete (AC14, AC19).
-9. **E2E** (4): e2e database, global setup and CI; `admin.spec.ts` onboarding (AC4) and the `th`
+9. **E2E** (4): e2e database, global setup, CI and the per-test `x-forwarded-for` fixture; `admin.spec.ts` onboarding (AC4) and the `th`
    flow with BE year (AC19); axe and keyboard (AC20); smoke update.
 10. **Close-out** (1): ADR 0014 status follows the owner's decision; plan and tasks divergence
     check.
@@ -526,43 +556,43 @@ and **003b forms and publish**.
 
 ## Risks
 
-| Risk                                                                                                                                  | Detection / limit                                                                                                                                                                                  |
-| ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prisma `migrate diff` flags the CHECK or triggers as drift                                                                            | `db:check` in CI. Prisma does not model CHECK constraints, triggers or functions, so none is expected. If it does flag drift, stop and revise ADR 0014 (e.g. a guard table) before going on.       |
-| Prisma interactive transactions time out (5 s) or exhaust the pool under 10 concurrent sign-ups (hashing runs inside the transaction) | AC1 with N = 10 and a barrier. The app pool is `pg` default 10, and one owner sign-up per instance is the real load. If CI is flaky, raise `timeout` through the adapter options and note it here. |
-| Better Auth upgrade changes hook order, the `returned` shape or the transaction behaviour                                             | AC1/AC2/AC6 assert status, code and exact row counts; Dependabot PRs run them.                                                                                                                     |
-| The trigger's "parent still exists" check misbehaves under cascade                                                                    | AC17 deletes a form with 2 versions (succeeds) and one version directly (rejected), on real Postgres.                                                                                              |
-| Race losers log Better Auth `Failed to create user` errors                                                                            | Expected noise at error level on a fresh instance only; documented in ADR 0014. The `hooks.before` fast path stops all later attempts before any insert.                                           |
-| The rate limiter shares one bucket without a client IP, so an attacker can make the owner wait 10 s windows                           | Better Auth logs a warning once; Nielsen B; 009 documents proxy `x-forwarded-for`.                                                                                                                 |
-| E2E sign-up validation trips the 3-per-10 s limit                                                                                     | The client checks with the same Zod rule before posting; invalid input never reaches the server in e2e.                                                                                            |
-| A failed R4 check blocks container start-up until resolved                                                                            | The message says what to do; decision 8; 009 docs. Pre-release instances very rarely have 2 admins.                                                                                                |
-| The migration file needs a fix after it is first written (the protect hook blocks edits)                                              | Generate the DDL with `migrate diff --script` and review the SQL before writing; while unmerged, delete and recreate the file.                                                                     |
-| jsonb key order makes "unpublished changes" flicker                                                                                   | `sameSchema` compares parsed values structurally; unit test with reordered keys.                                                                                                                   |
-| E2E specs run in parallel against one database                                                                                        | One serial `admin.spec.ts` owns all state changes; the smoke tests assert nothing that depends on whether an owner exists.                                                                         |
-| Hydration mismatch or the wrong zone for times                                                                                        | `LocalTime` formats only on the client through `useSyncExternalStore`; e2e pins `Asia/Bangkok` and checks a BE year.                                                                               |
-| A database owner bypasses the triggers                                                                                                | Residual and accepted in ADR 0014 (one-role self-host).                                                                                                                                            |
+| Risk                                                                                                                                  | Detection / limit                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prisma `migrate diff` flags the CHECK or triggers as drift                                                                            | `db:check` in CI. Prisma does not model CHECK constraints, triggers or functions, so none is expected. If it does flag drift, stop and revise ADR 0014 (e.g. a guard table) before going on.                                                                                                                                                                                                                                                      |
+| Prisma interactive transactions time out (5 s) or exhaust the pool under 10 concurrent sign-ups (hashing runs inside the transaction) | AC1 with N = 10 and a barrier. The app pool is `pg` default 10, and one owner sign-up per instance is the real load. If CI is flaky, raise `timeout` through the adapter options and note it here.                                                                                                                                                                                                                                                |
+| Better Auth upgrade changes hook order, the `returned` shape or the transaction behaviour                                             | AC1/AC2/AC6 assert status, code and exact row counts; Dependabot PRs run them.                                                                                                                                                                                                                                                                                                                                                                    |
+| The trigger's "parent still exists" check misbehaves under cascade                                                                    | AC17 deletes a form with 2 versions (succeeds) and one version directly (rejected), on real Postgres.                                                                                                                                                                                                                                                                                                                                             |
+| Race losers log Better Auth `Failed to create user` errors                                                                            | Expected noise at error level on a fresh instance only; documented in ADR 0014. The `hooks.before` fast path stops all later attempts before any insert.                                                                                                                                                                                                                                                                                          |
+| The rate limiter shares one bucket without a client IP, so an attacker can make the owner wait 10 s windows                           | Better Auth logs a warning once; Nielsen B; 009 documents proxy `x-forwarded-for`.                                                                                                                                                                                                                                                                                                                                                                |
+| E2E (production build, limiter on) trips the 3-per-10 s limit                                                                         | Each test's context sends its own `x-forwarded-for`, so each has its own bucket; the client Zod check keeps invalid input off the server; no test makes more than 3 auth posts.                                                                                                                                                                                                                                                                   |
+| A failed R4 check blocks container start-up until resolved                                                                            | The message says what to do; decision 8; 009 docs. Pre-release instances very rarely have 2 admins.                                                                                                                                                                                                                                                                                                                                               |
+| The migration file needs a fix after it is first written (the protect hook blocks edits)                                              | Generate the DDL with `migrate diff --script` and review the SQL before writing. A migration counts as **applied** only once merged to `main`; until then this branch's migration may be deleted and regenerated. Doing so requires `prisma migrate reset` on every local, integration (`songnoi_test`) and e2e (`songnoi_e2e`) database that ran the old file, else Prisma reports a checksum mismatch. `db-drift.test.ts` re-checks the result. |
+| jsonb key order makes "unpublished changes" flicker                                                                                   | `sameSchema` compares parsed values structurally; unit test with reordered keys.                                                                                                                                                                                                                                                                                                                                                                  |
+| E2E specs run in parallel against one database                                                                                        | One serial `admin.spec.ts` owns all state changes; the smoke tests assert nothing that depends on whether an owner exists.                                                                                                                                                                                                                                                                                                                        |
+| Hydration mismatch or the wrong zone for times                                                                                        | `LocalTime` formats only on the client through `useSyncExternalStore`; e2e pins `Asia/Bangkok` and checks a BE year.                                                                                                                                                                                                                                                                                                                              |
+| A database owner bypasses the triggers                                                                                                | Residual and accepted in ADR 0014 (one-role self-host).                                                                                                                                                                                                                                                                                                                                                                                           |
 
 ## Proof
 
-| AC   | Proof                                                                                                                                                                                                                                                                                     |
-| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC1  | `test/integration/owner-bootstrap.test.ts` "concurrent first sign-ups" (N = 2, N = 10; barrier proves all N reached the insert; one 200, N−1 403 `ADMIN_SIGN_UP_CLOSED`; 1 user, 1 account, 1 session, 1 workspace)                                                                       |
-| AC2  | `owner-bootstrap.test.ts` "second sign-up": raw `Request` to `/api/auth/admin/sign-up/email` gives 403, the four counts are unchanged, the body text does not match `/invit/i`; respondent sign-up gives 200                                                                              |
-| AC3  | `test/integration/form-version-guard.test.ts` "UPDATE is rejected": `$executeRawUnsafe` `UPDATE` of `schema`, `version`, `publishedAt` and `formId`, each rejected; row equal before and after                                                                                            |
-| AC4  | `e2e/admin.spec.ts` "onboarding": fresh instance; blank name, invalid email and 7-character password each show a message; sign-up lands on the empty list signed in; `/sign-up` then leads to `/sign-in`                                                                                  |
-| AC5  | `test/integration/upgrade-migration.test.ts` (0 admins: tables, no workspace; 1: workspace for that admin; 2: the command fails with the message, `to_regclass('workspace') IS NULL`, both admins intact)                                                                                 |
-| AC6  | `owner-bootstrap.test.ts` "sign-in": unknown email and wrong password give the same status, code and message; with `rateLimit: true` and `x-forwarded-for`, the 4th attempt in 10 s gives 429; `signOut` action ends the session and `requireAdminPage()` throws a redirect to `/sign-in` |
-| AC7  | `test/integration/forms-actions.test.ts` "auth boundary" (each of the 5 actions with no cookie and with a respondent cookie → `UNAUTHORIZED`, row counts unchanged; unknown id → `NOT_FOUND`); `test/unit/route-allowlist.test.ts` unchanged; `pnpm lint`                                 |
-| AC8  | `forms-actions.test.ts` "create" (locale `th`: draft parses, title, `meta.language` `th`, no fields, workspace, 0 versions, slug `^[A-Za-z0-9_-]{12}$`); `test/unit/forms-domain.test.ts` (blank, 200 Thai graphemes accepted, 201 refused)                                               |
-| AC9  | `form-version-guard.test.ts` "slug unique" (raw insert with an existing slug rejected); `forms-actions.test.ts` slug unchanged after rename and publish; `test/unit/forms-use-cases.test.ts` "slug collision retried"                                                                     |
-| AC10 | `forms-queries.test.ts` "unreadable draft" (listed with `unreadable: true`, placeholder, no raw JSON field); `forms-actions.test.ts` rename and publish refused (`draft_unreadable`), delete with the readable version's title, then with the placeholder                                 |
-| AC11 | `test/integration/forms-queries.test.ts` "statuses and order" (three seeded forms; `draft_only`, `published v2`, `published v1 + changes`; `updatedAt desc`; empty list)                                                                                                                  |
-| AC12 | `forms-actions.test.ts` "rename" (only `meta.title` changes in the stored draft, version titles unchanged, status gains and then loses changes)                                                                                                                                           |
-| AC13 | `forms-actions.test.ts` "delete" (never-published removed without a name; published: missing or wrong name refused; `"  <Thai title>  "` accepted, form and versions gone)                                                                                                                |
-| AC14 | `forms-actions.test.ts` "publish refusals" (`no_questions`; `field_type_changed` with label; 0 versions written); `test/unit/publish-messages.test.ts` renders that issue in `en` and `th` with the label                                                                                 |
-| AC15 | `forms-actions.test.ts` "publish" (v1 then v2, `publishedAt` set, `schema` equals the parsed draft, draft unchanged; two concurrent `publishForm` calls → one new version, the other `CONFLICT` or `no_changes`)                                                                          |
-| AC16 | `forms-actions.test.ts` forced publish without changes refused, no row; `forms-queries.test.ts` `publishBlocked: "no_changes"`; `e2e/admin.spec.ts` button disabled with the reason visible                                                                                               |
-| AC17 | `form-version-guard.test.ts` "single DELETE rejected" (raw SQL, row still there) and "form delete cascades" (versions gone); `forms-actions.test.ts` asserts the exported actions are exactly `createForm`, `renameForm`, `deleteForm`, `publishForm`                                     |
-| AC18 | `forms-queries.test.ts` versions newest first with number, `publishedAt` and title, and "not published yet" as an empty list; `e2e/admin.spec.ts` time text in `Asia/Bangkok`                                                                                                             |
-| AC19 | `test/unit/messages-parity.test.ts`; `publish-messages.test.ts` (every `PUBLISH_ISSUE_CODES` and refusal key in `en` and `th`); `e2e/admin.spec.ts` main flow in `th`, version date shows a BE year (e.g. `2569`)                                                                         |
-| AC20 | `e2e/admin.spec.ts` axe (`en`, `th`) on sign-up, sign-in, list, form page and open delete dialog; keyboard-only create, rename, publish and delete; focus returns to the Delete trigger after cancel                                                                                      |
+| AC   | Proof                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AC1  | `test/integration/owner-bootstrap.test.ts` "concurrent first sign-ups" (N = 2, N = 10, 3 rounds each; barrier proves all N reached the insert; one 200, N−1 403 `ADMIN_SIGN_UP_CLOSED`; 1 user, 1 account, 1 session, 1 workspace)                                                                                                                                                                          |
+| AC2  | `owner-bootstrap.test.ts` "second sign-up": raw `Request` to `/api/auth/admin/sign-up/email` with a valid, an invalid and an empty body each gives 403 `ADMIN_SIGN_UP_CLOSED` (never 400), the four counts are unchanged, the body text does not match `/invit/i`; respondent sign-up gives 200                                                                                                             |
+| AC3  | `test/integration/form-version-guard.test.ts` "UPDATE is rejected": `$executeRawUnsafe` `UPDATE` of `id`, `schema`, `version`, `publishedAt` and `formId`, each rejected; row equal before and after                                                                                                                                                                                                        |
+| AC4  | `e2e/admin.spec.ts` "onboarding": fresh instance; blank name, invalid email and 7-character password each show a message; sign-up lands on the empty list signed in; `/sign-up` then leads to `/sign-in`                                                                                                                                                                                                    |
+| AC5  | `test/integration/upgrade-migration.test.ts` (0 admins: tables, no workspace; 1: workspace for that admin; 2: the command fails with the message, `to_regclass('workspace') IS NULL`, both admins intact)                                                                                                                                                                                                   |
+| AC6  | `owner-bootstrap.test.ts` "sign-in": unknown email and wrong password give the same status, code and message; with `rateLimit: true` and `x-forwarded-for`, the 4th attempt in 10 s gives 429; `signOut` action ends the session and `requireAdminPage()` throws a redirect to `/sign-in`                                                                                                                   |
+| AC7  | `test/integration/forms-actions.test.ts` "auth boundary" (each of the 5 actions with no cookie and with a respondent cookie → `UNAUTHORIZED`, row counts unchanged; unknown id → `NOT_FOUND`); `test/unit/route-allowlist.test.ts` unchanged; `pnpm lint`                                                                                                                                                   |
+| AC8  | `forms-actions.test.ts` "create" (locale `th`: draft parses, title given as `"  <Thai NFD>  "` stored trimmed and NFC, `meta.language` `th`, no fields, workspace, 0 versions, slug `^[A-Za-z0-9_-]{12}$`); `test/unit/forms-domain.test.ts` (blank, 200 Thai graphemes accepted, 201 refused)                                                                                                              |
+| AC9  | `form-version-guard.test.ts` "slug unique" (raw insert with an existing slug rejected); `forms-actions.test.ts` slug unchanged after rename and publish; `test/unit/forms-use-cases.test.ts` "slug collision retried"                                                                                                                                                                                       |
+| AC10 | `forms-queries.test.ts` "unreadable draft" (listed with `unreadable: true`, placeholder, no raw JSON field; status `draftUnreadable` without versions and `publishedDraftUnreadable` with them, both rendered in `en` and `th` by `publish-messages.test.ts`); `forms-actions.test.ts` rename and publish refused (`draft_unreadable`), delete with the readable version's title, then with the placeholder |
+| AC11 | `test/integration/forms-queries.test.ts` "statuses and order" (three seeded forms; `draft_only`, `published v2`, `published v1 + changes`; `updatedAt desc`; empty list)                                                                                                                                                                                                                                    |
+| AC12 | `forms-actions.test.ts` "rename" (only `meta.title` changes in the stored draft, version titles unchanged, status gains and then loses changes)                                                                                                                                                                                                                                                             |
+| AC13 | `forms-actions.test.ts` "delete" (never-published removed without a name; published: missing or wrong name refused; `"  <Thai title>  "` accepted, form and versions gone)                                                                                                                                                                                                                                  |
+| AC14 | `forms-actions.test.ts` "publish refusals" (`no_questions`; `field_type_changed` with label; 0 versions written); `test/unit/publish-messages.test.ts` renders that issue in `en` and `th` with the label                                                                                                                                                                                                   |
+| AC15 | `forms-actions.test.ts` "publish" (v1 then v2, `publishedAt` set, `schema` equals the parsed draft, draft unchanged; two concurrent `publishForm` calls → one new version, the other `CONFLICT` or `no_changes`)                                                                                                                                                                                            |
+| AC16 | `forms-actions.test.ts` forced publish without changes refused, no row; `forms-queries.test.ts` `publishBlocked: "no_changes"`; `e2e/admin.spec.ts` button disabled with the reason visible                                                                                                                                                                                                                 |
+| AC17 | `form-version-guard.test.ts` "single DELETE rejected" (raw SQL, row still there) and "form delete cascades" (versions gone); `forms-actions.test.ts` asserts the exported actions are exactly `createForm`, `renameForm`, `deleteForm`, `publishForm`                                                                                                                                                       |
+| AC18 | `forms-queries.test.ts` versions newest first with number, `publishedAt` and title, and "not published yet" as an empty list; `e2e/admin.spec.ts` time text in `Asia/Bangkok`                                                                                                                                                                                                                               |
+| AC19 | `test/unit/messages-parity.test.ts`; `publish-messages.test.ts` (every `PUBLISH_ISSUE_CODES` and refusal key in `en` and `th`); `e2e/admin.spec.ts` main flow in `th`, version date shows a BE year (e.g. `2569`)                                                                                                                                                                                           |
+| AC20 | `e2e/admin.spec.ts` axe (`en`, `th`) on sign-up, sign-in, list, form page and open delete dialog; keyboard-only create, rename, publish and delete; focus returns to the Delete trigger after cancel                                                                                                                                                                                                        |

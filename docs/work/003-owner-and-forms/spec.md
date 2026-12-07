@@ -89,7 +89,9 @@ Each requirement lists the stories it serves.
   data.
 - **R3 — Sign-up closed** (US1). Once an owner exists, the sign-up page is not offered: visiting it
   leads to sign-in. The server refuses any admin sign-up request with a forbidden answer and writes
-  nothing. This includes a request sent straight to the admin auth endpoint. The refusal text does
+  nothing. This includes a request sent straight to the admin auth endpoint. The answer is forbidden
+  (HTTP 403) whatever the request body holds: a valid, invalid or empty body gets the same 403, never
+  a validation error. The refusal text does
   not mention invitations, because MVP has none (Flag 1). Respondent sign-up is not affected.
 - **R4 — Existing instances** (US1). On upgrade, if exactly one admin already exists, that admin
   becomes the owner and gets the workspace. If none exists, nothing happens. If more than one
@@ -104,7 +106,9 @@ Each requirement lists the stories it serves.
 **Forms**
 
 - **R6 — Create** (US2). The owner creates a form by giving a title. After trimming, the title must
-  not be blank and must be at most 200 characters, counted as graphemes. The new form belongs to
+  not be blank and must be at most 200 characters, counted as graphemes. The stored title is the
+  input trimmed and then Unicode NFC-normalised; the length check counts that stored title. The new
+  form belongs to
   the workspace. It gets a draft as described in the schema section, with `meta.language` set to the
   current admin UI locale, plus a slug (R7) and no versions. The owner then lands on the new form's
   page. That page shows the title, status, question count, Publish, the version list, Rename and
@@ -120,18 +124,22 @@ Each requirement lists the stories it serves.
   Rename and Publish are refused for that form. Delete still works, with the name rule of R11.
 - **R9 — Form list** (US2). The list shows every form in the workspace with its draft title, its
   status and its updated time. Status is one of: "draft only" (never published), "published vN"
-  (no unpublished changes), or "published vN, unpublished changes". The updated time is the latest
+  (no unpublished changes), or "published vN, unpublished changes". When the draft cannot be read
+  (R8), status is "draft cannot be read" (`th`: "อ่านฉบับร่างไม่ได้") if never published, or
+  "published vN, draft cannot be read" (`th`: "เผยแพร่ vN แล้ว, อ่านฉบับร่างไม่ได้"), where N is the
+  latest version number. The updated time is the latest
   change to the draft or the latest publish. The most recently updated form comes first. With no
   forms, the list shows an empty state with a create action. There is no pagination in MVP (Flag 6).
 - **R10 — Rename** (US2). Rename changes only the draft's `meta.title`, with the same title rules as
-  R6. Versions keep their titles until the next publish. Renaming a published form to a new title
+  R6, and stores the trimmed, NFC-normalised title. Versions keep their titles until the next publish. Renaming a published form to a new title
   makes its status "unpublished changes". Renaming it back to the published title clears that
   status.
 - **R11 — Delete** (US2). Delete asks for confirmation in a dialog that names the form. If the form
   has at least one version, Delete stays disabled until the owner types the name the dialog shows.
   That name is the draft title; if the draft cannot be read (R8), it is the latest readable
   version's title; only if no version can be read either, it is the placeholder title. The typed
-  text must match exactly after trimming and Unicode NFC normalisation. The server works out the
+  text, after the same trim and NFC normalisation as R6, must equal that shown name exactly. The
+  server works out the
   same name and checks the typed text again. Delete removes the form and all of its versions for good. There is
   no trash and no undo (Q1).
 
@@ -248,11 +256,12 @@ invitations and multiple workspaces stay in Phase 3.
       credentials and one workspace. Every other attempt gets the forbidden "sign-up closed" answer,
       with no orphan rows. (R2)
 - [ ] **AC2** _Exit check_, integration test. With an owner present, a sign-up sent straight to the
-      admin auth endpoint gets a forbidden answer, and the admin, credential, session and workspace
+      admin auth endpoint gets a forbidden (403) answer, with a valid body and with an invalid one
+      alike, and the admin, credential, session and workspace
       counts stay the same. The refusal text does not mention invitations. Respondent sign-up still
       succeeds. (R3)
 - [ ] **AC3** _Exit check_, integration test. After a publish, a raw SQL `UPDATE` on the version row
-      is rejected by the database for each column (schema, version number, publish time, form). The
+      is rejected by the database for each column (id, schema, version number, publish time, form). The
       row is unchanged. The test bypasses all app code. (R15)
 - [ ] **AC4** E2E test on a fresh instance: sign-up lands signed in on the empty form list. A blank
       name, an invalid email and a 7-character password are each refused with a message. Afterwards,
@@ -265,24 +274,29 @@ invitations and multiple workspaces stay in Phase 3.
 - [ ] **AC7** Integration test: each new action called with no session, or with only a respondent
       session, is refused and writes nothing. The route allow-list test passes unchanged. Lint
       passes. An unknown form ID gets "form not found". (R5, R17)
-- [ ] **AC8** Create in the `th` UI: the stored draft parses, with the given title, `meta.language`
-      `th`, no fields, the workspace, and no versions. The slug matches 12 URL-safe characters.
+- [ ] **AC8** Create in the `th` UI: the stored draft parses, with `meta.language` `th`, no fields,
+      the workspace, and no versions. A Thai title given with surrounding spaces and decomposed
+      (NFD) marks is stored trimmed and in NFC. The slug matches 12 URL-safe characters.
       Blank titles and titles of 201 graphemes are refused, and 200 Thai graphemes are accepted.
       (R6, R7)
 - [ ] **AC9** The database rejects a second form with an existing slug. Rename and publish leave the
       slug unchanged. (R7)
 - [ ] **AC10** A seeded form whose draft does not parse (an unknown field type) is listed as "cannot
-      be read" with no raw JSON shown. Its rename and publish are refused, and its delete succeeds.
+      be read" with no raw JSON shown; its list status is "draft cannot be read", or "published vN,
+      draft cannot be read" when it has versions, in `en` and `th`. Its rename and publish are refused, and its delete succeeds.
       With a readable seeded version, delete needs that version's title typed; with no readable
       version, it needs the placeholder title. (R8, R11)
 - [ ] **AC11** List with seeded forms: one never published, one at v2 with no changes, one at v1
       with a renamed draft. They show "draft only", "published v2" and "published v1, unpublished
       changes", ordered by updated time. The empty state shows with no forms. (R9)
-- [ ] **AC12** Rename changes only the draft title, and version titles are unchanged. A published
-      form becomes "unpublished changes", and renaming it back clears the status. (R10)
+- [ ] **AC12** Rename changes only the draft title, stored trimmed and in NFC, and version titles are
+      unchanged. A published form becomes "unpublished changes", and renaming it back clears the
+      status, including when the new input differs from the published title only by surrounding
+      spaces or mark encoding. (R10)
 - [ ] **AC13** Delete: a never-published form is removed after the confirm dialog. For a published
-      form, the server refuses a missing or wrong typed title. It accepts the exact title, including
-      a Thai title with surrounding spaces, and then removes the form and every version. (R11)
+      form, the server refuses a missing or wrong typed title. It accepts typed text that equals the
+      shown name after trim and NFC, including a Thai title typed with surrounding spaces and
+      decomposed (NFD) marks, and then removes the form and every version. (R11)
 - [ ] **AC14** Publish refusals: a draft with no questions is refused. A draft that changes a v1
       question's type is refused with `field_type_changed`, shown in `en` and `th` with the question
       label. No version is written in either case. (R12, R18)
@@ -362,3 +376,18 @@ owner confirms them at plan approval.
   the delete dialog shows: the draft title normally; the latest readable version's title if the
   draft cannot be read; the placeholder title only if no version can be read. The server checks the
   same name. (R8, R11, AC10, Edge cases)
+
+The answers below resolve `/analyze` findings. They are worker-decided under the owner's
+2026-12-07 instruction to resolve analyze findings.
+
+- Q: F2 — what title is stored, and what does the delete check compare? → A: Create and rename
+  store the input trimmed and then NFC-normalised; the grapheme limit counts that stored title. The
+  delete check applies the same trim and NFC to the typed text and compares it exactly with the name
+  the dialog shows. (R6, R10, R11, AC8, AC12, AC13)
+- Q: F3 — what list status does a form show when its draft cannot be read? → A: "draft cannot be
+  read" (`th` "อ่านฉบับร่างไม่ได้") if never published; "published vN, draft cannot be read" (`th`
+  "เผยแพร่ vN แล้ว, อ่านฉบับร่างไม่ได้") otherwise, N being the latest version number. (R9, AC10)
+- Q: F15 — which version columns must the immutability test cover? → A: All of them, `id`
+  included: id, schema, version number, publish time, form. (R15, AC3)
+- Q: F1 — once an owner exists, does an invalid sign-up body get a validation error or 403? → A:
+  Always 403 forbidden, whatever the body holds, and nothing is written. (R3, AC2)
