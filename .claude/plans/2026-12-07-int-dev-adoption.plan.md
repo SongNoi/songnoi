@@ -1,6 +1,6 @@
 # songnoi: move fully to the int-dev standard (D1 = C, int 0.10.0)
 
-สถานะ: approved · ขนาด: L · อนุมัติโดย: หม่อน (owner) 2026-12-07 · ผู้ขอยืนยัน: - · Task: task_3e60095e2b8c
+สถานะ: done · ขนาด: L · อนุมัติโดย: หม่อน (owner) 2026-12-07 · ผู้ขอยืนยัน: - · Task: task_3e60095e2b8c
 
 Size L because songnoi's whole SDLC is replaced (11 skills, 8 agents, a hook, the
 constitution's process sections, CONTRIBUTING, PR template), plus hooks and CI for the whole
@@ -152,7 +152,7 @@ run under `/int:*`. Lands before 004 so 004's builder forms start on RHF.
 - [x] **S14 Move the 4 admin forms from 003 to RHF** (M) (R12) ทดสอบแยก: existing unit,
       integration and e2e tests for those forms pass unchanged, plus one test per form for
       field errors Done: same behaviour, i18n and a11y as before; server actions unchanged.
-- [ ] **G2-M4** Gate 2
+- [x] **G2-M4** Gate 2
 
 ## When it lands (one writer at a time)
 
@@ -292,12 +292,13 @@ Start M1 only after PR #18 merges.
 
 ## Follow-ups (int work items after M3)
 
-| Item                                                                                                        | From                | Size              |
-| ----------------------------------------------------------------------------------------------------------- | ------------------- | ----------------- |
-| Data clean-up: snake_case `@map`, `timestamptz`, FK names, `COMMENT ON`, `created_by_id`, replace `isOwner` | (b) 1,2,4,7,8,10,11 | L                 |
-| ADR: Form Schema JSON exception + `title` column (D7)                                                       | (b) 3,5,6           | M                 |
-| No cascade from form delete into answers                                                                    | (b) 9               | inside 005        |
-| `reporting` schema + `v1_` views                                                                            | (b) 12              | M, with analytics |
+| Item                                                                                                                                                                                                            | From                | Size              |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ----------------- |
+| Data clean-up: snake_case `@map`, `timestamptz`, FK names, `COMMENT ON`, `created_by_id`, replace `isOwner`                                                                                                     | (b) 1,2,4,7,8,10,11 | L                 |
+| ADR: Form Schema JSON exception + `title` column (D7)                                                                                                                                                           | (b) 3,5,6           | M                 |
+| No cascade from form delete into answers                                                                                                                                                                        | (b) 9               | inside 005        |
+| `reporting` schema + `v1_` views                                                                                                                                                                                | (b) 12              | M, with analytics |
+| Admin form a11y and test polish: tell why the delete confirm button is disabled, aria-describedby on the delete dialog, fix the 37 act() warnings in admin-forms.test.tsx, split it into one test file per form | M4 review           | S                 |
 
 ## Converge 1 (M4)
 
