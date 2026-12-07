@@ -20,9 +20,9 @@ const PLACEHOLDER = "Placeholder title"
 const TITLE = "แบบสอบถามภู่ Café"
 const PADDED_NFD = "  แบบสอบถามภู่ Café  "
 
-const rawDraft = (title: string) => ({
+const rawDraft = (title: string, language = "th") => ({
   schemaVersion: CURRENT_SCHEMA_VERSION,
-  meta: { title, language: "th" },
+  meta: { title, language },
   fields: [{ fieldId: "q1aaaaaaaaaa", type: "text", label: "ชื่อ" }],
 })
 const unreadable = (title: string) => ({
@@ -238,16 +238,40 @@ describe("form page versions (AC18, data part)", () => {
   it("AC18: versions newest first, each with number, publishedAt and its published title", async () => {
     const form = await seedForm(
       parsed(rawDraft("Draft now")),
-      [parsed(rawDraft("ฉบับแรก")), parsed(rawDraft("Second title"))],
+      [parsed(rawDraft("ฉบับแรก")), parsed(rawDraft("Second title", "en"))],
       "2026-01-01T00:00:00Z",
     )
     const stored = await db.formVersion.findMany({ where: { formId: form.id } })
     const at = (n: number) => stored.find((v) => v.version === n)?.publishedAt
     expect((await page(form.id)).versions).toEqual([
-      { version: 2, title: "Second title", publishedAt: at(2) },
-      { version: 1, title: "ฉบับแรก", publishedAt: at(1) },
+      { version: 2, title: "Second title", language: "en", publishedAt: at(2) },
+      { version: 1, title: "ฉบับแรก", language: "th", publishedAt: at(1) },
     ])
     for (const v of (await page(form.id)).versions) expect(v.publishedAt).toBeInstanceOf(Date)
+  })
+
+  it("R19: confirmName and confirmLanguage come from the schema the name was read from", async () => {
+    const readable = await seedForm(
+      parsed(rawDraft("Draft en", "en")),
+      [parsed(rawDraft("ฉบับแรก"))],
+      "2026-01-01T00:00:00Z",
+    )
+    expect(await page(readable.id)).toMatchObject({
+      confirmName: "Draft en",
+      confirmLanguage: "en",
+    })
+
+    const fallback = await seedForm(
+      unreadable("Broken"),
+      [parsed(rawDraft("ฉบับแรก")), unreadable("Old")],
+      "2026-01-01T00:00:00Z",
+    )
+    expect(await page(fallback.id)).toMatchObject({ confirmName: "ฉบับแรก", confirmLanguage: "th" })
+  })
+
+  it("R19: nothing readable gives the placeholder and a null confirmLanguage", async () => {
+    const form = await seedForm(unreadable("Broken"), [unreadable("Old")], "2026-01-01T00:00:00Z")
+    expect(await page(form.id)).toMatchObject({ confirmName: PLACEHOLDER, confirmLanguage: null })
   })
 
   it("AC18: a never-published form has an empty version list", async () => {
@@ -296,9 +320,9 @@ describe("publishBlocked (AC14 and AC16, view part)", () => {
       unreadable: false,
       status: { key: "publishedChanges", version: 2 },
     })
-    expect(found.versions.map((v) => [v.version, v.title])).toEqual([
-      [2, "Second"],
-      [1, PLACEHOLDER],
+    expect(found.versions.map((v) => [v.version, v.title, v.language])).toEqual([
+      [2, "Second", "th"],
+      [1, PLACEHOLDER, null],
     ])
     expect(JSON.stringify(found)).not.toMatch(/RAW_OLD|no_such_type/)
   })
