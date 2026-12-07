@@ -10,3 +10,5 @@ CODE_OF_CONDUCT.md
 docs/project-brief.md
 **/generated/prisma
 apps/web/src/app/_fonts/OFL.txt
+# int-dev template files stay byte-exact so /int:init overwrite=unchanged can upgrade them
+docs/lessons/README.md
