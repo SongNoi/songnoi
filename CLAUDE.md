@@ -7,6 +7,7 @@ planning any feature. Never edit it; propose brief changes in your final summary
 
 - `pnpm install` — install workspace deps (also git hooks + Prisma client)
 - `pnpm format:check` / `pnpm format` — Prettier
+- `pnpm check:all` — format check + lint + typecheck in one call
 - `pnpm lint` — ESLint incl. clean-architecture boundaries
 - `pnpm typecheck` — TypeScript across the monorepo
 - `pnpm test` — unit tests; one file: `pnpm vitest run <path>`
@@ -15,6 +16,7 @@ planning any feature. Never edit it; propose brief changes in your final summary
 - `pnpm test:integration` — integration tests against Postgres (`docker compose up -d postgres`)
 - `pnpm --filter @songnoi/web e2e` — Playwright smoke tests (after `pnpm build`)
 - `pnpm build` — production build
+- Before Gate 2: `pnpm test:integration && pnpm build && pnpm --filter @songnoi/web e2e`
 - Standards: `docs/standards.md` · decisions: `docs/adr/`
 
 ## Non-negotiable design rules (brief §2)
