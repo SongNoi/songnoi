@@ -114,7 +114,7 @@ int work items or inside 004/005).
       → also the principles (D6); review checklist → product passes of `REVIEW.md`; `agents.md`
       per D4. Pointer in songnoi `db.md` (`paths: **/prisma/**`) to `data-design.md`, whose own
       glob misses `apps/web/prisma/`.
-- [ ] **S7 Stack rules** (S) (R6) ทดสอบแยก: the forms rule loads when editing
+- [x] **S7 Stack rules** (S) (R6) ทดสอบแยก: the forms rule loads when editing
       `apps/web/src/**/x-form.tsx` Done: per D2.
 - [ ] **S8 DESIGN.md** (S) (R7) ทดสอบแยก: doctor §1 no longer lists it.
 - [ ] **S9 Principles** (S) (R8) ทดสอบแยก: every `constitution §n` cite in code still resolves
