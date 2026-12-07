@@ -125,3 +125,7 @@ publish v2; a draft with no questions or a type change is refused; the version l
   different files but both edit the message files.
 - Phase 5: T031 alongside T030, T032 and T033. Those three touch different files from each other,
   but each extends a file from Phase 4, so they are not marked `[P]`.
+
+## Convergence 1
+
+- [ ] T040 Give each version title on the form page, and the delete-dialog name when the draft cannot be read, the `lang` of the schema it came from (R19, WCAG 2.1 SC 3.1.2): carry `language` (null for the placeholder) in `getFormPage().versions` and next to `confirmName`, and extend T033's query test and T023's dialog check to assert it. Also reset the publish outcome message when the `blocked` reason changes, so "published vN" does not stay after a later rename (Nielsen 1) — `W/src/modules/forms/queries.ts`, `W/src/modules/forms/domain/form.ts`, `W/src/app/(admin)/(signed-in)/forms/[formId]/page.tsx`, `W/src/app/(admin)/(signed-in)/forms/[formId]/delete-form-dialog.tsx`, `W/src/app/(admin)/(signed-in)/forms/[formId]/publish-button.tsx`, `W/test/integration/forms-queries.test.ts`
