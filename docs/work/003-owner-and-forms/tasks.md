@@ -93,7 +93,7 @@ publish v2; a draft with no questions or a type change is refused; the version l
 
 ## Phase 6 — Polish
 
-- [ ] T039 Run the ADR 0006 exit check and close out: on real Postgres, the three named tests are green together (`pnpm vitest run --project integration owner-bootstrap form-version-guard`: owner bootstrap race AC1, second admin sign-up rejected AC2, published version cannot be updated AC3); then the full gate (`format:check`, `lint`, `typecheck`, `test`, `test:integration`, `build`, `e2e`). Check that `plan.md` and this file match what was built, that `docs/adr/0014-…` still reads Accepted with the "known noise" note, and that no changeset is needed — `docs/work/003-owner-and-forms/plan.md`, `docs/work/003-owner-and-forms/tasks.md`
+- [x] T039 Run the ADR 0006 exit check and close out: on real Postgres, the three named tests are green together (`pnpm vitest run --project integration owner-bootstrap form-version-guard`: owner bootstrap race AC1, second admin sign-up rejected AC2, published version cannot be updated AC3); then the full gate (`format:check`, `lint`, `typecheck`, `test`, `test:integration`, `build`, `e2e`). Check that `plan.md` and this file match what was built, that `docs/adr/0014-…` still reads Accepted with the "known noise" note, and that no changeset is needed — `docs/work/003-owner-and-forms/plan.md`, `docs/work/003-owner-and-forms/tasks.md`
 
 ## Dependencies
 

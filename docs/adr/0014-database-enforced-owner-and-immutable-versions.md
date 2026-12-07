@@ -69,6 +69,9 @@ Facts that shape the design (Better Auth 1.7.22, Prisma 7.10.1, Postgres 18):
 - A failed upgrade check leaves Prisma's failed-migration record. The operator removes the extra
   admins, runs `prisma migrate resolve --rolled-back <migration>` and restarts (`009`
   documents it).
+- Known noise: each race loser logs one expected Prisma `P2002` unique-violation line to stderr
+  (in tests and in production logs) before it is mapped to the "sign-up closed" `403`. It is not
+  an error to act on.
 - Better Auth upgrades may change hook or transaction behaviour; the `003` integration tests (race,
   second sign-up, no orphan rows) catch that.
 
