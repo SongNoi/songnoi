@@ -5,7 +5,7 @@ paths:
   - "apps/web/src/modules/**/queries.ts"
 ---
 # การออกแบบตารางใน Prisma
-> override: SongNoi-owned copy of int 0.12.0 `stacks/nextjs/.../data-model.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
+> override: SongNoi-owned copy of int 0.13.0 `stacks/nextjs/.../data-model.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
 
 ใช้เฉพาะเมื่อโปรเจกต์ใช้ Prisma โปรเจกต์ที่ใช้อย่างอื่น (เช่น postgres.js, Supabase client, SQL migration ตรง) ข้ามไฟล์นี้ กฎการออกแบบตารางยังใช้ `.claude/rules/data-design.md`
 
