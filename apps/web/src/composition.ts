@@ -1,6 +1,6 @@
 import "server-only"
 import { signOutAdmin } from "@/modules/auth/admin/guard"
-import { createForm, deleteForm, renameForm } from "@/modules/forms/application/forms"
+import { createForm, deleteForm, publishForm, renameForm } from "@/modules/forms/application/forms"
 import { prismaFormRepository } from "@/modules/forms/infrastructure/prisma-form-repository"
 import { getDb } from "@/shared/infrastructure/db"
 
@@ -18,5 +18,6 @@ export const useCases = {
     create: (input: Parameters<typeof createForm>[0]) => createForm(input, formDeps()),
     rename: (input: Parameters<typeof renameForm>[0]) => renameForm(input, formDeps()),
     delete: (input: Parameters<typeof deleteForm>[0]) => deleteForm(input, formDeps()),
+    publish: (input: Parameters<typeof publishForm>[0]) => publishForm(input, formDeps()),
   },
 } as const

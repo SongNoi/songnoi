@@ -3,6 +3,8 @@ import {
   countGraphemes,
   createFieldRegistry,
   CURRENT_SCHEMA_VERSION,
+  type EarlierVersion,
+  type FormSchema,
   type IssueCode,
   parseFormSchema,
 } from "@songnoi/schema"
@@ -110,3 +112,33 @@ export const PUBLISH_REFUSALS = [
   "version_unreadable",
   "history",
 ] as const
+
+export type PublishRefusal = (typeof PUBLISH_REFUSALS)[number]
+
+/** The version with the highest number, or undefined for a never-published form. */
+export const latestVersion = <V extends StoredVersion>(versions: readonly V[]): V | undefined =>
+  versions.reduce<V | undefined>((max, v) => (max && max.version >= v.version ? max : v), undefined)
+
+/**
+ * Publish steps 2–5 (R12, R14; plan "Module layout"), shared by the use case and the page's
+ * `publishBlocked`: the first refusal, or the parsed draft and every parsed version.
+ */
+export function publishReadiness(
+  draft: unknown,
+  versions: readonly StoredVersion[],
+):
+  | { ok: false; reason: Exclude<PublishRefusal, "history"> }
+  | { ok: true; schema: FormSchema; earlier: EarlierVersion[] } {
+  const read = readSchema(draft)
+  if (!read.ok) return { ok: false, reason: "draft_unreadable" }
+  if (read.schema.fields.length === 0) return { ok: false, reason: "no_questions" }
+  const earlier: EarlierVersion[] = []
+  for (const { version, schema } of versions) {
+    const parsed = readSchema(schema)
+    if (!parsed.ok) return { ok: false, reason: "version_unreadable" }
+    earlier.push({ version, schema: parsed.schema })
+  }
+  const latest = latestVersion(versions)
+  if (latest && sameSchema(read.schema, latest.schema)) return { ok: false, reason: "no_changes" }
+  return { ok: true, schema: read.schema, earlier }
+}

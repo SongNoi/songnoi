@@ -30,3 +30,9 @@ export const deleteForm = defineAction({
     return useCases.forms.delete({ ownerId: ctx.session.user.id, formId, typedName, placeholder })
   },
 })
+
+export const publishForm = defineAction({
+  auth: "admin",
+  input: z.object({ formId: z.string().min(1) }),
+  handler: ({ formId }, ctx) => useCases.forms.publish({ ownerId: ctx.session.user.id, formId }),
+})

@@ -89,6 +89,39 @@
         "pending": "Deleting…",
         "cancel": "Cancel",
         "mismatch": "The name you typed does not match."
+      },
+      "versions": {
+        "title": "Versions",
+        "none": "Not published yet",
+        "entry": "Version {version}"
+      },
+      "publish": {
+        "button": "Publish",
+        "pending": "Publishing…",
+        "success": "Published version {version}",
+        "conflict": "Someone else published at the same time. Please try again.",
+        "blocked": {
+          "draftUnreadable": "The draft cannot be read",
+          "noQuestions": "Add at least one question to publish",
+          "versionUnreadable": "An earlier version cannot be read",
+          "noChanges": "No changes since the latest version"
+        },
+        "refused": {
+          "draftUnreadable": "This form’s draft cannot be read, so it cannot be published.",
+          "noQuestions": "Add at least one question before publishing.",
+          "noChanges": "Nothing to publish: the draft is the same as the latest version.",
+          "versionUnreadable": "An earlier version cannot be read, so this form cannot be published.",
+          "history": "This draft cannot be published because it conflicts with earlier versions:"
+        },
+        "issues": {
+          "formLabel": "this form",
+          "field_type_changed": "“{label}”: its type changed from {previousType} to {type} since version {version}. Add a new question instead.",
+          "field_kind_changed": "“{label}”: it now stores {storeAs} instead of {previousStoreAs} as in version {version}. Add a new question instead.",
+          "field_config_incompatible": "“{label}”: these settings cannot change after version {version}: {properties}. Add a new question instead.",
+          "unknown_field_type": "“{label}”: the question type {type} is not installed, so it cannot be checked against earlier versions.",
+          "invalid": "{label}: an earlier version has an invalid version number.",
+          "duplicate": "{label}: version number {value} appears more than once."
+        }
       }
     },
     "errors": {

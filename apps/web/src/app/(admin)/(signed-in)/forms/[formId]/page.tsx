@@ -1,11 +1,13 @@
 import { getTranslations } from "next-intl/server"
 import { notFound } from "next/navigation"
 import { getFormPage } from "@/modules/forms/queries"
+import { LocalTime } from "../../../local-time"
 import { requireAdminPage } from "../../../require-admin-page"
 import { DeleteFormDialog } from "./delete-form-dialog"
+import { PublishButton } from "./publish-button"
 import { RenameForm } from "./rename-form"
 
-/** One form: title, status, question count, rename and delete (R6, R10, R11). */
+/** One form: title, status, question count, rename, publish, versions and delete (R6, R10–R16). */
 export default async function FormPage({ params }: { params: Promise<{ formId: string }> }) {
   const session = await requireAdminPage()
   const { formId } = await params
@@ -33,6 +35,27 @@ export default async function FormPage({ params }: { params: Promise<{ formId: s
       ) : (
         <RenameForm formId={form.id} title={form.title} />
       )}
+      <PublishButton formId={form.id} blocked={form.publishBlocked} />
+      <section aria-labelledby="versions-title" className="space-y-2">
+        <h2 id="versions-title" className="text-xl font-semibold">
+          {t("form.versions.title")}
+        </h2>
+        {form.versions.length === 0 ? (
+          <p className="text-neutral-700">{t("form.versions.none")}</p>
+        ) : (
+          <ol className="space-y-1">
+            {form.versions.map((v) => (
+              <li key={v.version} className="flex flex-wrap gap-x-3">
+                <span className="font-medium">
+                  {t("form.versions.entry", { version: v.version })}
+                </span>
+                <span className="break-words">{v.title}</span>
+                <LocalTime iso={v.publishedAt.toISOString()} />
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
       <DeleteFormDialog
         formId={form.id}
         name={form.confirmName}

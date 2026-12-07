@@ -1,6 +1,13 @@
 import "server-only"
 import { getDb } from "@/shared/infrastructure/db"
-import { confirmationName, formStatus, readSchema, type StoredVersion } from "./domain/form"
+import {
+  confirmationName,
+  formStatus,
+  publishReadiness,
+  type PublishRefusal,
+  readSchema,
+  type StoredVersion,
+} from "./domain/form"
 
 // Read side (CQRS-lite, ADR 0005): Prisma directly, every schema through readSchema (R8).
 // View models never carry raw JSON.
@@ -72,6 +79,10 @@ export interface FormPage extends Omit<FormListRow, "updatedAt"> {
   /** The name the delete dialog shows and the owner types (R11). */
   confirmName: string
   hasVersions: boolean
+  /** Newest first; the placeholder title for a version that cannot be read (R16). */
+  versions: { version: number; title: string; publishedAt: Date }[]
+  /** Why Publish is disabled, in publish step order (R12, R14); history is checked on publish. */
+  publishBlocked: Exclude<PublishRefusal, "history"> | null
 }
 
 /** One form for its page, or null when it does not exist in the owner's workspace (R17). */
@@ -85,10 +96,14 @@ export async function getFormPage(
     select: {
       id: true,
       draftSchema: true,
-      versions: { select: { version: true, schema: true }, orderBy: { version: "desc" } },
+      versions: {
+        select: { version: true, schema: true, publishedAt: true },
+        orderBy: { version: "desc" },
+      },
     },
   })
   if (!form) return null
+  const ready = publishReadiness(form.draftSchema, form.versions)
   const read = readSchema(form.draftSchema)
   return {
     id: form.id,
@@ -97,5 +112,10 @@ export async function getFormPage(
     questionCount: read.ok ? read.schema.fields.length : null,
     confirmName: confirmationName(form.draftSchema, form.versions, placeholder),
     hasVersions: form.versions.length > 0,
+    versions: form.versions.map(({ version, schema, publishedAt }) => {
+      const v = readSchema(schema)
+      return { version, title: v.ok ? v.schema.meta.title : placeholder, publishedAt }
+    }),
+    publishBlocked: ready.ok ? null : ready.reason,
   }
 }

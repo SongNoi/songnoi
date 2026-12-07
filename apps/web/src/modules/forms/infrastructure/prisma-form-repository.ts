@@ -51,5 +51,22 @@ export function prismaFormRepository(db: Db): FormRepository {
       const { count } = await db.form.deleteMany({ where: owned(ownerId, formId) })
       return count === 1
     },
+    async addVersion(formId, version, schema, at) {
+      try {
+        await db.$transaction([
+          db.formVersion.create({
+            data: { formId, version, schema: json(schema), publishedAt: at },
+          }),
+          db.form.update({ where: { id: formId }, data: { updatedAt: at } }),
+        ])
+        return "ok"
+      } catch (error) {
+        // `(formId, version)` is the only unique value this write supplies (R13).
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+          return "conflict"
+        }
+        throw error
+      }
+    },
   }
 }

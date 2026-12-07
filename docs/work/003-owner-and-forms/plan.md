@@ -248,6 +248,10 @@ How the race resolves:
   `duplicate`). `satisfies readonly IssueCode[]`.
 - `PUBLISH_REFUSALS`: `draft_unreadable`, `no_questions`, `no_changes`, `version_unreadable`,
   `history`.
+- `latestVersion(versions)` (highest number) and `publishReadiness(draft, versions)`: publish
+  steps 2–5 below, giving the first refusal or the parsed draft plus every parsed version. The
+  use case and `getFormPage`'s `publishBlocked` share it, so the button and the server cannot
+  disagree. (Added during T035/T037.)
 
 **`modules/forms/application/forms.ts`** (plain functions, injected port):
 
@@ -422,7 +426,7 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 - `admin.form.*`: `questions` (ICU plural), `rename.*`, `delete.*` (the dialog shows the name in
   its own element above `delete.body`, and the typed-name input is described by it, so no `{name}`
   parameter),
-  `versions.{title,none,entry}`, `publish.{button,blocked.*,refused.*,success,conflict}` (`blocked.*` and `refused.*` include
+  `versions.{title,none,entry}`, `publish.{button,pending,blocked.*,refused.*,success,conflict}` (`blocked.*` and `refused.*` include
   `versionUnreadable`, en and th) and
   `publish.issues.<code>` for every `PUBLISH_ISSUE_CODES` entry, with ICU params `{label}`,
   `{version}`, `{previousType}`, `{type}`, `{previousStoreAs}`, `{storeAs}` and `{properties}`.

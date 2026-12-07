@@ -1,9 +1,12 @@
-import { generateId } from "@songnoi/schema"
+import { checkVersionHistory, type FormSchema, generateId } from "@songnoi/schema"
 import { AppException } from "@/shared/kernel/app-error"
 import {
   confirmationName,
   newDraft,
+  fieldRegistry,
+  latestVersion,
   normalizeName,
+  publishReadiness,
   readSchema,
   titleProblem,
   withTitle,
@@ -17,7 +20,7 @@ export interface StoredForm {
   versions: { version: number; schema: unknown; publishedAt: Date }[]
 }
 
-/** Every method is scoped to the owner's workspace; `addVersion` arrives with publish (T035). */
+/** Every method but `addVersion` is scoped to the owner's workspace; publish finds the form first. */
 export interface FormRepository {
   workspaceIdOf(ownerId: string): Promise<string>
   insert(f: {
@@ -29,6 +32,13 @@ export interface FormRepository {
   saveDraft(ownerId: string, formId: string, draftSchema: unknown): Promise<boolean>
   /** The foreign-key cascade removes every version with the form. */
   remove(ownerId: string, formId: string): Promise<boolean>
+  /** Stores version `version` and touches the form's `updatedAt`; `"conflict"` if it exists (R13). */
+  addVersion(
+    formId: string,
+    version: number,
+    schema: FormSchema,
+    at: Date,
+  ): Promise<"ok" | "conflict">
 }
 
 export interface FormDeps {
@@ -101,4 +111,39 @@ export async function deleteForm(
     }
   }
   if (!(await forms.remove(input.ownerId, input.formId))) throw notFound()
+}
+
+/**
+ * Publishes the draft as version n + 1 (R12–R14). Writes nothing until `addVersion`; every
+ * refusal is VALIDATION_FAILED with a `PUBLISH_REFUSALS` reason.
+ */
+export async function publishForm(
+  input: { ownerId: string; formId: string },
+  { forms }: FormDeps,
+): Promise<{ version: number }> {
+  const form = await findOrThrow(forms, input.ownerId, input.formId)
+  const ready = publishReadiness(form.draftSchema, form.versions)
+  if (!ready.ok) {
+    throw new AppException("VALIDATION_FAILED", "The draft cannot be published.", {
+      reason: ready.reason,
+    })
+  }
+  const history = checkVersionHistory(ready.earlier, ready.schema, fieldRegistry)
+  if (!history.ok) {
+    const labelOf = (fieldId: unknown) =>
+      ready.schema.fields.find((f) => f.fieldId === fieldId)?.label ?? null
+    throw new AppException("VALIDATION_FAILED", "The draft conflicts with an earlier version.", {
+      reason: "history",
+      issues: history.issues.map(({ code, params }) => ({
+        code,
+        params,
+        // A form-level issue (no fieldId) is named by `publish.issues.formLabel` in the UI.
+        label: "fieldId" in params ? labelOf(params.fieldId) : null,
+      })),
+    })
+  }
+  const version = (latestVersion(form.versions)?.version ?? 0) + 1
+  const added = await forms.addVersion(form.id, version, ready.schema, new Date())
+  if (added === "conflict") throw new AppException("CONFLICT", "Another publish won; try again.")
+  return { version }
 }
