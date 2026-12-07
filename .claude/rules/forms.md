@@ -6,7 +6,7 @@ paths:
   - "apps/web/src/**/application/validation/**"
 ---
 # ฟอร์ม: React Hook Form + Zod + Server Action
-> override: SongNoi-owned copy of int 0.11.0 `stacks/nextjs/.../react-hook-form.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
+> override: SongNoi-owned copy of int 0.12.0 `stacks/nextjs/.../react-hook-form.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
 
 ใช้กับทุกฟอร์มใน `src/` ฟอร์มที่ไม่ใช้ RHF ทำตามหัวข้อ "ฟอร์มธรรมดา", "error จาก server" (ส่วนที่ไม่ใช่ `setError`), "Accessibility" และ "ทดสอบ" (ข้อที่ใช้กับฟอร์มนั้นได้)
 
@@ -15,7 +15,7 @@ paths:
 - นอกนั้นใช้ฟอร์มธรรมดา ห้ามใช้ RHF กับฟอร์มสั้นที่ไม่เข้าข้อใด
 - `package.json` ยังไม่มี `react-hook-form` และ `@hookform/resolvers`: ฟอร์มที่เข้าเงื่อนไขต้องเสนอเพิ่ม dependency เป็นคำถาม Gate 1 ก่อน (dependency ใหม่เป็นการตัดสินใจ architecture) ระหว่างรอหรือถ้าไม่อนุมัติ ใช้ฟอร์มธรรมดา
 > override: React Hook Form and `@hookform/resolvers` are in `apps/web` (ADR 0016, D5 = C): admin forms use RHF whatever their size, new ones too. Sign-in and sign-up stay plain until moved separately; respondent forms are rendered by `packages/renderer` from the Form Schema and are outside this rule.
-- component ฟอร์มที่ใช้ RHF ชื่อไฟล์ `<ชื่อ>-form.tsx` (เช่น `project-form.tsx`) test คู่กันชื่อ `<ชื่อ>-form.test.tsx`
+- component ฟอร์มที่ใช้ RHF ชื่อไฟล์ `<ชื่อ>-form.tsx` (เช่น `project-form.tsx`) test วางตามนโยบายเทสต์ของโปรเจกต์ (ไม่มีนโยบาย: `<ชื่อ>-form.test.tsx` ข้างไฟล์)
 
 ## ฟอร์มธรรมดา
 - `<form action={formAction}>` + `useActionState(action, initialState)` ทำงานได้แม้ JS ยังไม่โหลด action ของฟอร์มแบบนี้มี signature `(prevState, formData: FormData)` แปลงด้วย `Object.fromEntries(formData)` ก่อนส่งให้ use-case (ช่องตัวเลขหรือวันที่ใช้ `z.coerce` ใน schema) แล้วคืน Result เป็น state ห้ามส่ง action แบบ `(input: unknown)` ให้ `useActionState` ตรงๆ
@@ -66,10 +66,11 @@ paths:
 > override: i18n wins (ADR 0003): schemas return message keys, and the text comes from `apps/web/messages/{en,th}.json`, never Thai or English literals in the schema; tests check the shown text in both locales where it matters.
 
 ## ทดสอบ
-- `@testing-library/react` + `@testing-library/user-event` บน DOM จำลอง (dependency สำหรับ test เพิ่มได้โดยไม่ต้องมี ADR) ใช้ได้ทั้ง Vitest (`environment: "jsdom"`) และ node:test (`global-jsdom`) assert ด้วย `expect` ของ runner หรือ `node:assert` ไม่ต้องพึ่ง jest-dom
+library, runner และที่วางไฟล์เทสต์ใช้ตามนโยบายเทสต์ของโปรเจกต์ หัวข้อนี้กำหนดแค่ว่าต้องทดสอบกรณีไหน เพิ่ม dependency สำหรับเทสต์ตามกติกา dependency ของโปรเจกต์
+- โปรเจกต์ที่ยังไม่มีเครื่องมือเทสต์ฟอร์ม: `@testing-library/react` + `@testing-library/user-event` บน DOM จำลอง ใช้ได้ทั้ง Vitest (`environment: "jsdom"`) และ node:test (`global-jsdom`) assert ด้วย `expect` ของ runner หรือ `node:assert` ไม่ต้องพึ่ง jest-dom
 - หา element ด้วย `getByRole`/`getByLabelText` เท่านั้น เพื่อพิสูจน์ว่า label และ role ผูกถูก action ส่งเข้า component เป็น prop หรือ stub ด้วย sinon/`vi.fn`
 - ทุกฟอร์มมี test อย่างน้อย: submit ค่าว่างแล้วเห็นข้อความไทย, `aria-invalid` และโฟกัสอยู่ช่องแรกที่ผิด / `VALIDATION` จาก action ไปอยู่ใต้ช่องที่ถูก / รหัสอื่นไปที่ `role="alert"` / ปุ่ม submit `disabled` ระหว่างรอ / ค่าถูกแล้ว action ได้ค่าที่ผ่าน schema
-- schema มี unit test ของตัวเองข้างไฟล์ใน `application/validation/`
+- schema มี unit test ของตัวเอง
 
 ตัวอย่างต้นแบบ: Golden reference ใน AGENTS.md
 Review: `/code-review` ตรวจตามไฟล์นี้ `a11y-reviewer` ตรวจหัวข้อ Accessibility

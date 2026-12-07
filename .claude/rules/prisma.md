@@ -5,11 +5,15 @@ paths:
   - "apps/web/src/modules/**/queries.ts"
 ---
 # การออกแบบตารางใน Prisma
-> override: SongNoi-owned copy of int 0.11.0 `stacks/nextjs/.../data-model.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
+> override: SongNoi-owned copy of int 0.12.0 `stacks/nextjs/.../data-model.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
 
 ใช้เฉพาะเมื่อโปรเจกต์ใช้ Prisma โปรเจกต์ที่ใช้อย่างอื่น (เช่น postgres.js, Supabase client, SQL migration ตรง) ข้ามไฟล์นี้ กฎการออกแบบตารางยังใช้ `.claude/rules/data-design.md`
 
 กฎการออกแบบ (3NF, ค่าคำนวณ, JSON, การตั้งชื่อ, data contract, หัวข้อ Data model ใน plan) อยู่ใน `.claude/rules/data-design.md` ไฟล์นี้บอกแค่วิธีทำใน Prisma
+
+## Stack (ห้ามเปลี่ยนโดยไม่มี ADR)
+- Prisma 7, schema แยกไฟล์ตามโดเมนใน prisma/schema/
+> override: SongNoi keeps one `apps/web/prisma/schema.prisma` file (Prisma 7); splitting it by module needs its own ADR.
 
 ## Schema
 > override: Existing tables predate these rules (follow-up "Data clean-up" in the int adoption plan); new tables and columns follow them.
