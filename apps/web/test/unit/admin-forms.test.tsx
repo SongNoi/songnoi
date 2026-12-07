@@ -115,3 +115,35 @@ describe("admin forms field errors (S14)", () => {
     expect(actions.deleteForm).toHaveBeenCalledWith({ formId: "f1", typedName: "Survey" })
   })
 })
+
+describe("admin forms other errors (S14)", () => {
+  /** `message` is announced, and the input is not marked invalid. */
+  async function expectFormError(container: HTMLElement, message: string) {
+    const alert = container.querySelector('[role="alert"]')
+    await expect.poll(() => alert?.textContent).toBe(message)
+    expect(textbox(container).hasAttribute("aria-invalid")).toBe(false)
+  }
+
+  it("create: an unexpected error goes to the alert region", async () => {
+    actions.createForm.mockResolvedValue({
+      ok: false,
+      error: { code: "INTERNAL", message: "boom" },
+    })
+    const container = render(<CreateForm />)
+    await userEvent.type(textbox(container), "Survey")
+    await userEvent.click(button(container, 'button[type="submit"]'))
+    await expectFormError(container, en.admin.errors.generic)
+  })
+
+  it("delete: a form that is gone goes to the alert region", async () => {
+    actions.deleteForm.mockResolvedValue({
+      ok: false,
+      error: { code: "NOT_FOUND", message: "gone" },
+    })
+    const container = render(<DeleteFormDialog formId="f1" name="Survey" needsName />)
+    await userEvent.click(button(container, "button"))
+    await userEvent.type(textbox(container), "Survey")
+    await userEvent.click(button(container, 'button[type="submit"]'))
+    await expectFormError(container, en.admin.errors.notFound)
+  })
+})

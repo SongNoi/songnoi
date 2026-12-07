@@ -54,14 +54,17 @@ export function DeleteFormDialog({
         return
       }
       const details = (result.error.details ?? {}) as { reason?: unknown }
-      if (needsName && result.error.code !== "NOT_FOUND" && details.reason === "mismatch") {
-        const message = "admin.form.delete.mismatch"
-        setError("typedName", { type: "server", message }, { shouldFocus: true })
-        return
-      }
       const message =
-        result.error.code === "NOT_FOUND" ? "admin.errors.notFound" : "admin.errors.generic"
-      setError("root.server", { type: "server", message })
+        result.error.code === "NOT_FOUND"
+          ? "admin.errors.notFound"
+          : details.reason === "mismatch"
+            ? "admin.form.delete.mismatch"
+            : "admin.errors.generic"
+      if (needsName && message === "admin.form.delete.mismatch") {
+        setError("typedName", { type: "server", message }, { shouldFocus: true })
+      } else {
+        setError("root.server", { type: "server", message })
+      }
     })
   })
 
@@ -122,7 +125,7 @@ export function DeleteFormDialog({
             <button
               type="button"
               onClick={() => dialog.current?.close()}
-              className="rounded-md border border-neutral-400 px-4 py-2"
+              className="rounded-md border border-neutral-600 px-4 py-2"
             >
               {t("admin.form.delete.cancel")}
             </button>
