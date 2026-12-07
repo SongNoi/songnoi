@@ -20,3 +20,5 @@ docs/lessons/README.md
 .claude/agents/a11y-reviewer.md
 .claude/plans/TEMPLATE.md
 .claude/prds/TEMPLATE.md
+.claude/rules/forms.md
+.claude/rules/prisma.md
