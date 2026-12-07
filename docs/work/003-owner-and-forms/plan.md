@@ -3,9 +3,13 @@
 Input: [spec.md](spec.md) (19 requirements, 20 ACs, 0 open markers), [intent.md](intent.md).
 Roadmap: MVP, ADR 0006 M2 (depends on 001 and 002, both done). Binding: ADR 0010, 0009, 0012,
 0005, 0002, 0003. New ADR draft:
-[ADR 0014](../../adr/0014-database-enforced-owner-and-immutable-versions.md) (Proposed). Amended
-in this step through their change logs, in effect on plan approval: ADR 0002 (spec Flag 1) and
+[ADR 0014](../../adr/0014-database-enforced-owner-and-immutable-versions.md) (Accepted). Amended
+in this step through their change logs, in effect since plan approval: ADR 0002 (spec Flag 1) and
 ADR 0009 (spec Flag 4).
+
+Approval: owner approved this plan on 2026-12-07, including all 12 "Decisions to approve" and
+ADR 0014 (now Accepted). The worker-decided spec items (R11 name rule, R15 delete rule, Flag 9
+additions) are confirmed by this approval.
 
 `@songnoi/schema` and `@songnoi/renderer` are **not touched**, so no changeset is needed. The
 route allow-list and `eslint/architecture.mjs` are **unchanged**.
@@ -482,7 +486,7 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 
 **Docs (this step)**
 
-- `docs/adr/0014-database-enforced-owner-and-immutable-versions.md` — new, Proposed.
+- `docs/adr/0014-database-enforced-owner-and-immutable-versions.md` — new, Accepted on plan approval.
 - `docs/adr/0002-separate-auth-instances.md`, `docs/adr/0009-form-versioning-and-stable-field-ids.md`
   — change-log entries (done).
 

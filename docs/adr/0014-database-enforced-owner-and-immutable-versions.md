@@ -1,6 +1,6 @@
 # ADR 0014 — Database-enforced single owner and immutable form versions
 
-Status: Proposed · Date: 2026-12-07 · Work item: `003-owner-and-forms` (read by `005`, `008`,
+Status: Accepted · Date: 2026-12-07 · Work item: `003-owner-and-forms` (read by `005`, `008`,
 `009`, Phase 3 roles)
 
 ## Context
@@ -93,3 +93,4 @@ Facts that shape the design (Better Auth 1.7.22, Prisma 7.10.1, Postgres 18):
 ## Change log
 
 - 2026-12-07 — first version, Proposed (`003-owner-and-forms` `/impl-plan`).
+- 2026-12-07 — accepted: owner approved `003-owner-and-forms/plan.md`.

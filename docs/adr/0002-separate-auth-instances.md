@@ -49,4 +49,4 @@ complexity without adding isolation that cookies, secrets and guards do not alre
   `admin_user."isOwner"` unique with `CHECK`, and a trigger-created workspace, inside the admin
   instance's sign-up transaction. "Inviting further admins is a later work item" no longer holds:
   MVP has one owner and no invitations (Phase 3). The refusal text no longer mentions invitations
-  and is shown in `en`/`th`. Takes effect when the owner approves `003-owner-and-forms/plan.md`.
+  and is shown in `en`/`th`. In effect since the owner approved `003-owner-and-forms/plan.md` (2026-12-07).

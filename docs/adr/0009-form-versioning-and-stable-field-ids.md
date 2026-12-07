@@ -66,4 +66,4 @@ export and analytics show **one merged view across versions**, not one view per 
 - 2026-12-07 — open point closed: `Answer` gets **no** denormalised `formId`. `005` and `008`
   join `Answer → Response → FormVersion → Form` (owner decision 2A, spec `003` Q2 and Flag 4). No
   brief change. The database also enforces "earlier versions are never updated" (ADR 0014).
-  Takes effect when the owner approves `003-owner-and-forms/plan.md`.
+  In effect since the owner approved `003-owner-and-forms/plan.md` (2026-12-07).
