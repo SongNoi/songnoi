@@ -283,16 +283,27 @@ describe("sign-in, rate limit and sign-out (AC6, R5)", () => {
     expect((await postAuth(adminAuth.handler, SIGN_IN, OWNER)).status).toBe(200)
   })
 
-  it("AC6: with rateLimit on, the 4th sign-in in 10 s from one x-forwarded-for gives 429", async () => {
-    const limited = createAdminAuth(
+  const limitedAuth = (options: { trustProxyHeaders?: boolean } = {}) =>
+    createAdminAuth(
       db as unknown as Db,
-      {
-        APP_URL,
-        ADMIN_AUTH_SECRET: "a".repeat(40),
-      },
-      { rateLimit: true },
+      { APP_URL, ADMIN_AUTH_SECRET: "a".repeat(40) },
+      { rateLimit: true, ...options },
     )
-    const from = (ip: string) => ({ "x-forwarded-for": ip })
+  const from = (ip: string) => ({ "x-forwarded-for": ip })
+
+  it("AC6 (T041): with rateLimit on and no trusted-proxy opt-in, a new x-forwarded-for per attempt still gets 429 by the 4th", async () => {
+    const limited = limitedAuth()
+    for (let i = 1; i <= 3; i++) {
+      const res = await postAuth(limited.handler, SIGN_IN, wrongPassword, from(`198.51.100.${i}`))
+      expect(res.status, `attempt ${i}`).toBe(401)
+    }
+    const fourth = await postAuth(limited.handler, SIGN_IN, wrongPassword, from("198.51.100.4"))
+    expect(fourth.status).toBe(429)
+    expect(Number(fourth.headers.get("X-Retry-After"))).toBeGreaterThan(0)
+  })
+
+  it("AC6: with rateLimit and trustProxyHeaders on, the 4th sign-in in 10 s from one x-forwarded-for gives 429", async () => {
+    const limited = limitedAuth({ trustProxyHeaders: true })
     for (let i = 1; i <= 3; i++) {
       const res = await postAuth(limited.handler, SIGN_IN, wrongPassword, from("203.0.113.7"))
       expect(res.status, `attempt ${i}`).toBe(401)
@@ -301,7 +312,7 @@ describe("sign-in, rate limit and sign-out (AC6, R5)", () => {
     expect(fourth.status).toBe(429)
     // The sign-in form shows "wait N s" from this header (R5).
     expect(Number(fourth.headers.get("X-Retry-After"))).toBeGreaterThan(0)
-    // The bucket is per client address: another one is not limited.
+    // With the opt-in the bucket is per forwarded address: another one is not limited.
     const other = await postAuth(limited.handler, SIGN_IN, wrongPassword, from("203.0.113.8"))
     expect(other.status).toBe(401)
   })

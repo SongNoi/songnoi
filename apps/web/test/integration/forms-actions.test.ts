@@ -315,6 +315,28 @@ describe("delete (AC13)", () => {
     // Only that form: another form and its version stay.
     expect(await db.formVersion.count({ where: { formId: other.id } })).toBe(1)
   })
+
+  it("AC13 (T042): a no-name delete does not remove a form that gained a version after the read", async () => {
+    const draft = parsed(rawDraft(TITLE))
+    const form = await seedForm(draft)
+    const forms = getDb().form
+    const read = forms.findFirst.bind(forms)
+    // Publish lands between deleteForm's read (no versions yet) and its remove.
+    vi.spyOn(forms, "findFirst").mockImplementation((async (args: unknown) => {
+      const found: unknown = await Reflect.apply(read, undefined, [args])
+      await db.formVersion.create({
+        data: { formId: form.id, version: 1, schema: rawDraft(TITLE) },
+      })
+      return found
+    }) as unknown as typeof read)
+
+    expect(await deleteForm({ formId: form.id })).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION_FAILED", details: { field: "confirmName", reason: "mismatch" } },
+    })
+    expect(await db.form.findUnique({ where: { id: form.id } })).not.toBeNull()
+    expect(await db.formVersion.count({ where: { formId: form.id } })).toBe(1)
+  })
 })
 
 describe("publish auth boundary (AC7, publish part)", () => {
