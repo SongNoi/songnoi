@@ -1,12 +1,33 @@
 # Git hooks, installed by `pnpm install` (see the root `prepare` script).
+# Same commands as CLAUDE.md "Commands"; based on the int 0.10.0 template.
 pre-commit:
   jobs:
     - name: prettier
       glob: "*.{js,mjs,cjs,ts,tsx,json,md,yml,yaml,css}"
       run: pnpm exec prettier --write --ignore-unknown {staged_files}
       stage_fixed: true
+    - name: lint
+      glob: "*.{ts,tsx,js,jsx,mjs,cjs}"
+      run: pnpm exec eslint --no-warn-ignored {staged_files}
+    - name: secrets
+      run: >-
+        command -v gitleaks >/dev/null
+        || { echo "gitleaks is required: https://github.com/gitleaks/gitleaks#installing"; exit 1; };
+        gitleaks git --pre-commit --staged --redact --verbose
 
 commit-msg:
   jobs:
     - name: commitlint
       run: pnpm exec commitlint --edit {1}
+
+pre-push:
+  piped: true
+  jobs:
+    - name: no-main
+      run: test "$(git rev-parse --abbrev-ref HEAD)" != "main"
+    - name: check
+      run: pnpm check:all
+    - name: test
+      run: pnpm test
+    - name: build
+      run: pnpm build

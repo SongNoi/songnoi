@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { vi } from "vitest"
 
 // Integration tests run outside Next: stub its server-only marker and point the app at the
@@ -10,8 +11,9 @@ export const TEST_DATABASE_URL =
 Object.assign(process.env, {
   DATABASE_URL: TEST_DATABASE_URL,
   APP_URL: "http://localhost:3000",
-  ADMIN_AUTH_SECRET: "test-admin-secret-0123456789abcdef0123",
-  RESPONDENT_AUTH_SECRET: "test-respondent-secret-0123456789abcd",
+  // Generated per run so no secret-shaped literal sits in the repo (gitleaks).
+  ADMIN_AUTH_SECRET: randomBytes(32).toString("hex"),
+  RESPONDENT_AUTH_SECRET: randomBytes(32).toString("hex"),
   LOG_LEVEL: "error",
 })
 

@@ -1,0 +1,2 @@
+# Test-only auth secret committed in 003, before gitleaks ran; env.ts now generates it per run.
+653f1020e40651dfb1c04fb50ac834f7c60980ba:apps/web/test/integration/env.ts:generic-api-key:14
