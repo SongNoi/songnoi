@@ -55,8 +55,9 @@ export default defineConfig({
   webServer: [
     {
       command: "node e2e/serve.mjs",
-      // Health needs no tables: the server starts before global setup migrates songnoi_e2e.
-      url: `${baseURL}/api/health`,
+      // Playwright starts the server before global setup creates and migrates songnoi_e2e, so
+      // wait on Better Auth's `/ok`, which needs no database.
+      url: `${baseURL}/api/auth/admin/ok`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,
       env: serverEnv(baseURL, PORT),
