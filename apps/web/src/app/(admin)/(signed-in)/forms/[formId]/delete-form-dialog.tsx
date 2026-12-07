@@ -2,7 +2,8 @@
 
 import { useTranslations } from "next-intl"
 import { useRouter } from "next/navigation"
-import { useId, useRef, useState, useTransition } from "react"
+import { useId, useRef, useTransition } from "react"
+import { useForm, useWatch } from "react-hook-form"
 import { deleteForm } from "@/modules/forms/actions"
 
 // Same rule as the domain's normalizeName (R11), inlined: UI does not import domain.
@@ -28,35 +29,47 @@ export function DeleteFormDialog({
   const router = useRouter()
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
-  const [typed, setTyped] = useState("")
-  const [error, setError] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    control,
+    formState: { errors },
+  } = useForm({ defaultValues: { typedName: "" } })
+  const typed = useWatch({ control, name: "typedName" })
   const matches = !needsName || normalize(typed) === normalize(name)
 
   function open() {
-    setTyped("")
-    setError(null)
+    reset({ typedName: "" })
     dialog.current?.showModal()
   }
 
-  function confirm() {
-    setError(null)
+  const confirm = handleSubmit(({ typedName }) => {
     startTransition(async () => {
-      const result = await deleteForm({ formId, typedName: needsName ? typed : undefined })
+      const result = await deleteForm({ formId, typedName: needsName ? typedName : undefined })
       if (result.ok) {
         router.replace("/")
         return
       }
       const details = (result.error.details ?? {}) as { reason?: unknown }
-      setError(
+      const message =
         result.error.code === "NOT_FOUND"
-          ? t("admin.errors.notFound")
+          ? "admin.errors.notFound"
           : details.reason === "mismatch"
-            ? t("admin.form.delete.mismatch")
-            : t("admin.errors.generic"),
-      )
+            ? "admin.form.delete.mismatch"
+            : "admin.errors.generic"
+      if (needsName && message === "admin.form.delete.mismatch") {
+        setError("typedName", { type: "server", message }, { shouldFocus: true })
+      } else {
+        setError("root.server", { type: "server", message })
+      }
     })
-  }
+  })
+
+  const fieldError = errors.typedName?.message
+  const errorKey = fieldError ?? errors.root?.server?.message
 
   return (
     <>
@@ -74,9 +87,10 @@ export function DeleteFormDialog({
       >
         <form
           className="space-y-4"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
-            if (matches && !pending) confirm()
+            if (matches && !pending) void confirm(event)
           }}
         >
           <h2 id={`${id}-title`} className="text-xl font-semibold">
@@ -95,23 +109,23 @@ export function DeleteFormDialog({
                 id={`${id}-name`}
                 type="text"
                 autoComplete="off"
-                aria-describedby={`${id}-name-shown`}
-                value={typed}
-                onChange={(e) => {
-                  setTyped(e.target.value)
-                }}
-                className="w-full rounded-md border border-neutral-400 bg-white px-3 py-2"
+                aria-invalid={fieldError ? true : undefined}
+                aria-describedby={[`${id}-name-shown`, fieldError && `${id}-error`]
+                  .filter(Boolean)
+                  .join(" ")}
+                {...register("typedName")}
+                className="w-full rounded-md border border-neutral-600 bg-white px-3 py-2 aria-invalid:border-red-700"
               />
             </div>
           )}
-          <p role="alert" className="text-sm text-red-800">
-            {error}
+          <p id={`${id}-error`} role="alert" className="text-sm text-red-800">
+            {errorKey ? t(errorKey) : null}
           </p>
           <div className="flex flex-wrap justify-end gap-3">
             <button
               type="button"
               onClick={() => dialog.current?.close()}
-              className="rounded-md border border-neutral-400 px-4 py-2"
+              className="rounded-md border border-neutral-600 px-4 py-2"
             >
               {t("admin.form.delete.cancel")}
             </button>

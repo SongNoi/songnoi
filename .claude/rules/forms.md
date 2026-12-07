@@ -14,7 +14,7 @@ paths:
 - ใช้ RHF เมื่อฟอร์มมีอย่างน้อยหนึ่งข้อ: field array, หลายขั้นตอน, ช่องที่ขึ้นกับค่าช่องอื่น, controlled component (date picker, combobox, select ของ shadcn/ui) หรือต้องตรวจทันทีระหว่างกรอก
 - นอกนั้นใช้ฟอร์มธรรมดา ห้ามใช้ RHF กับฟอร์มสั้นที่ไม่เข้าข้อใด
 - `package.json` ยังไม่มี `react-hook-form` และ `@hookform/resolvers`: ฟอร์มที่เข้าเงื่อนไขต้องเสนอเพิ่ม dependency เป็นคำถาม Gate 1 ก่อน (dependency ใหม่เป็นการตัดสินใจ architecture) ระหว่างรอหรือถ้าไม่อนุมัติ ใช้ฟอร์มธรรมดา
-> override: React Hook Form and `@hookform/resolvers` are added in M4 of the int adoption plan (D5 = C), which moves the 4 admin forms from 003 to RHF; until then they stay plain forms. Respondent forms are rendered by `packages/renderer` from the Form Schema and are outside this rule.
+> override: React Hook Form and `@hookform/resolvers` are in `apps/web` (ADR 0016, D5 = C): admin forms use RHF whatever their size, new ones too. Sign-in and sign-up stay plain until moved separately; respondent forms are rendered by `packages/renderer` from the Form Schema and are outside this rule.
 - component ฟอร์มที่ใช้ RHF ชื่อไฟล์ `<ชื่อ>-form.tsx` (เช่น `project-form.tsx`) test คู่กันชื่อ `<ชื่อ>-form.test.tsx`
 
 ## ฟอร์มธรรมดา
@@ -23,6 +23,7 @@ paths:
 
 ## Schema
 - `useForm({ resolver: zodResolver(schema), defaultValues })` import `schema` จาก `application/validation/` ตัวเดียวกับ use-case ห้ามเขียน schema หรือกฎตรวจใน component
+> override: ADR 0005 keeps `src/app/` from importing a module's `application/`, so the client schema (a UX check only, message keys not text) lives next to the form that uses it; the domain and use case keep the real rules (ADR 0016).
 - schema ที่มี `coerce`/`transform` ใช้ `useForm<z.input<typeof schema>, unknown, z.output<typeof schema>>`
 - การตรวจฝั่ง client เป็น UX เท่านั้น server เป็นแหล่งความจริง: action validate ได้ และ use-case `safeParse` ซ้ำทุกครั้ง ห้ามเชื่อค่าของช่อง `disabled` หรือ hidden ห้ามส่ง field ที่ผู้ใช้ไม่มีสิทธิ์แก้แล้วหวังว่า UI จะซ่อนไว้
 
