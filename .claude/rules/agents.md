@@ -22,13 +22,13 @@
 | ดูภาพ | `int:screenshot-verdict` (session หลักห้ามเปิด `.png` เอง) |
 
 ## ตามขนาด
-- S: ไม่มี (lefthook พอ)
+- S: ไม่มี (lefthook พอ หรือ git hook ที่บรรทัด `> override: lefthook` ใน `AGENTS.md` ระบุ)
 - M: analyze + converge + reviewer + verifier (+ เฉพาะทางเมื่อเข้าเงื่อนไข)
 - L: Explore + analyze + converge + reviewer + เฉพาะทาง + verifier + e2e
 
 ## Brief ตายตัว
 ส่งพร้อม path ของ plan ทุกครั้ง ผลไม่เกิน 10 ข้อ ห้ามแก้ไฟล์
-- analyze (agent Plan): อ่าน prd (ถ้ามี), plan และ `.claude/rules/int.md` ตรวจว่าทุก acceptance criteria (AC#) ของ prd มี R#, ทุก R# มี story, ทุก story โยง R# และมีวิธีทดสอบแยก, constitution check ครบและ ❌ มีเหตุผล, checklist ก่อนออกแบบข้อที่ไม่ผ่านมีแถวใน Complexity Tracking, ไม่มีป้าย `[NEEDS CLARIFICATION: …]` ค้าง, มีหัวข้อผลกระทบต่อ data model, ไม่มีงานนอก Intent ตอบเป็นตาราง ID, ระดับ, ตำแหน่ง, สรุป, วิธีแก้ CRITICAL = ขัดกฎ `int.md` หรือ R# ไม่มี story, HIGH = AC# ของ prd ไม่มี R#, story ไม่มีวิธีทดสอบ, ขัดกับ prd/Intent, ป้าย NEEDS CLARIFICATION ค้าง หรือข้อที่ไม่ผ่านไม่มีเหตุผลใน Complexity Tracking, MEDIUM/LOW = ที่เหลือ
+- analyze (agent Plan): อ่าน prd (ถ้ามี), plan และ `int.md` ตาม path ที่ได้ (ปกติ `.claude/rules/int.md`) ตรวจว่าทุก acceptance criteria (AC#) ของ prd มี R#, ทุก R# มี story, ทุก story โยง R# และมีวิธีทดสอบแยก, constitution check ครบและ ❌ มีเหตุผล, checklist ก่อนออกแบบข้อที่ไม่ผ่านมีแถวใน Complexity Tracking, ไม่มีป้าย `[NEEDS CLARIFICATION: …]` ค้าง, มีหัวข้อผลกระทบต่อ data model, ไม่มีงานนอก Intent ตอบเป็นตาราง ID, ระดับ, ตำแหน่ง, สรุป, วิธีแก้ CRITICAL = ขัดกฎ `int.md` หรือ R# ไม่มี story, HIGH = AC# ของ prd ไม่มี R#, story ไม่มีวิธีทดสอบ, ขัดกับ prd/Intent, ป้าย NEEDS CLARIFICATION ค้าง หรือข้อที่ไม่ผ่านไม่มีเหตุผลใน Complexity Tracking, MEDIUM/LOW = ที่เหลือ
 - converge (agent Plan): เทียบ `git diff <base>...HEAD` กับ story และ R# ของ milestone ใน plan เสนอ story ที่ขาดเป็น `C<n> <ชื่อ> (R#) ทดสอบแยก: ...` หรือตอบว่าครบ
 - verifier (general-purpose): อ่าน plan ส่วนของ milestone นี้และ `git diff <base>...HEAD` รัน Check, Test, Build และบรรทัด `- Gate 2:` ของ `AGENTS.md` (ถ้ามีและไม่ใช่ `ไม่มี`) ยกผลจริง ตรวจ Requirements ทีละข้อพร้อม file:line
 

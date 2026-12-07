@@ -128,8 +128,13 @@
       "Bash(git push * --force*)",
       "Bash(git push * -f)",
       "Bash(git push * -f *)",
+      "Bash(git push -fu*)",
+      "Bash(git push -uf*)",
+      "Bash(git push * -fu*)",
+      "Bash(git push * -uf*)",
       "Bash(git push *+*)",
       "Bash(git reset --hard)",
+      "Bash(git reset * --hard*)",
       "Bash(git reset * --hard*)",
       "Bash(pnpm deploy:prod *)"
     ]

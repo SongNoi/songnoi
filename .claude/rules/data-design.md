@@ -71,7 +71,7 @@ paths:
 - ตารางและคอลัมน์ที่ความหมายไม่ชัดมี COMMENT ON TABLE/COLUMN ภาษาไทยใน migration ให้ระบบอื่นอ่านจาก catalog ได้
 
 ## สัญญาการอ่านข้อมูล (data contract)
-- ระบบอื่นอ่านผ่าน view ใน schema ชื่อ reporting เท่านั้น ห้ามอ่านตารางดิบ ห้ามเขียน role ของระบบอื่นได้ GRANT SELECT บน schema reporting เท่านั้น
+- ระบบอื่นอ่านผ่าน view ใน schema ชื่อ reporting เท่านั้น ห้ามอ่านตารางดิบ ห้ามเขียน role ของระบบอื่นได้ GRANT SELECT บน schema reporting เท่านั้น (Supabase: role `anon` และ `authenticated` ไม่ได้ `USAGE` บน reporting ดู `stack/supabase/supabase-auth.md`)
 - view ตั้งชื่อ v1_<เรื่อง> (เช่น reporting.v1_project) เปลี่ยนรูปแบบที่ทำให้ของเดิมพัง = สร้าง v2_ คู่กันและแจ้งเลิก v1_ ตามรอบ
 - view และ export ใช้ชื่อคอลัมน์ที่อ่านแล้วเข้าใจ join ชื่อจาก lookup มาให้ แปลงรหัสสถานะเป็นค่าที่อ่านได้ ไม่ต้องรู้ logic ของแอป และไม่มีข้อมูลส่วนบุคคลเกินจำเป็น (PDPA: mask หรือตัดทิ้ง) สร้างใน migration SQL
 
@@ -80,5 +80,5 @@ Review: แก้ schema, migration หรือ view = `db-reviewer` ตรว�
 
 ## โปรเจกต์ที่มี schema เดิม
 - กฎในไฟล์นี้ใช้กับตารางและคอลัมน์ที่เพิ่มหรือแก้ในงานนั้น ตารางเดิมไม่ต้องรื้อให้ตรงย้อนหลัง เขียนในหัวข้อผลกระทบต่อ data model ของ plan ว่าส่วนไหนเป็นของเดิม
-- schema หรือ type ที่ generate จากฐานข้อมูล (เช่น `prisma db pull`, `supabase gen types`) ใช้ตามที่ได้ ไม่ต้องแก้ชื่อให้ตรงกฎ ถ้าจะเปลี่ยนให้แก้ที่ migration แล้ว generate ใหม่ ห้ามแก้ไฟล์ที่ generate ด้วยมือ
+- schema หรือ type ที่ generate จากฐานข้อมูล (เช่น `prisma db pull`, `supabase gen types`, `drizzle-kit pull`, `kysely-codegen` หรือเครื่องมือที่โปรเจกต์ใช้) ใช้ตามที่ได้ ไม่ต้องแก้ชื่อให้ตรงกฎ ถ้าจะเปลี่ยนให้แก้ที่ migration แล้ว generate ใหม่ ห้ามแก้ไฟล์ที่ generate ด้วยมือ
 - ระบบที่มีถังขยะและกู้คืนใช้ soft delete (`deleted_at`) ได้ การลบถาวรออกจากถังขยะต้องระบุใน plan
