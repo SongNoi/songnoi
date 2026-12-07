@@ -3,7 +3,7 @@
 Roadmap: brief §10 MVP, ADR 0006 milestone M2 (item 003, depends on 001 and 002, both done).
 Binding decisions: ADR 0010 (identity), ADR 0009 (versioning), ADR 0012 (Form Schema v1),
 ADR 0005 (Server Actions), ADR 0002 (separate auth instances), ADR 0003 (en + th).
-Decisions marked * are worker-decided, owner to confirm at plan approval.
+Decisions marked * were proposed by the worker and confirmed by the owner (1A 2A 3A 4A, 2026-12-07).
 
 ## Problem
 
@@ -76,14 +76,14 @@ Decisions marked * are worker-decided, owner to confirm at plan approval.
 
 ## Open questions
 
-- Delete* (worker-decided): real delete after a confirm dialog, with a typed-title check once the
-  form was ever published, and no trash. Owner to confirm; the alternative is soft delete.
-- ADR 0009 `Answer.formId`* (worker-decided): no denormalised column; 005 and 008 join Answer to
-  Response to FormVersion. Owner to confirm; no brief change is needed.
-- Slug* (worker-decided): random 12-character slug at creation, immutable in MVP. Owner to confirm
-  that a custom or editable slug can wait.
-- Publish UI* (worker-decided): ship the Publish button and version list now, refuse zero-question
-  forms, and rely on seeded questions in tests until 004. Owner to confirm.
+- Delete* (owner-confirmed): real delete after a confirm dialog, with a typed-title check once the
+  form was ever published, and no trash.
+- ADR 0009 `Answer.formId`* (owner-confirmed): no denormalised column; 005 and 008 join Answer to
+  Response to FormVersion. No brief change is needed.
+- Slug* (owner-confirmed): random 12-character slug at creation, immutable in MVP. A custom or editable
+  slug can wait.
+- Publish UI* (owner-confirmed): ship the Publish button and version list now, refuse zero-question
+  forms, and rely on seeded questions in tests until 004..
 - Does a form whose draft equals the latest published version still allow Publish (no new
   version)? Proposed: no, the button is disabled when there are no unpublished changes. Decide in
   the spec.
