@@ -126,11 +126,11 @@ int work items or inside 004/005).
 - [x] **S10 Remove skills, agents, hook** (M) (R9) ทดสอบแยก: `ls .claude/skills .claude/agents`
       shows only int files; `git grep scoped-write-guard` empty Done: 11 skills, 8 agents
       (or per D4), `scoped-write-guard.mjs` gone.
-- [ ] **S11 History + ADR** (M) (R10) ทดสอบแยก: links from ADRs and code comments to
+- [x] **S11 History + ADR** (M) (R10) ทดสอบแยก: links from ADRs and code comments to
       `docs/work/` still resolve Done: README banner "archived <date>, process now `/int:*`";
       new ADR (next free number) supersedes constitution §16 and ADR 0006's folder rule;
       CONTRIBUTING, PR template, REVIEW.md updated.
-- [ ] **S12 Doctor + dry run** (S) (R1-R11) ทดสอบแยก: `/int:doctor` no ❌; `/int:flow` on `main`
+- [x] **S12 Doctor + dry run** (S) (R1-R11) ทดสอบแยก: `/int:doctor` no ❌; `/int:flow` on `main`
       says "intent" Done: tables pasted in the PR.
 - [ ] **G2-M3** Gate 2
 
