@@ -292,7 +292,7 @@ unreachable. Publish runs in this order, writing nothing until the last step:
 2. parse the draft;
 3. refuse a draft with no fields;
 4. parse every version;
-5. refuse when the draft equals the latest version (`sameSchema`);
+5. refuse when the parsed draft equals the latest version's raw stored JSON (`sameSchema`, the same rule as the status);
 6. run `checkVersionHistory(earlier, draft, fieldRegistry)`;
 7. `addVersion(n + 1)`.
 
