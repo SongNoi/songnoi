@@ -24,7 +24,9 @@ pre-push:
   piped: true
   jobs:
     - name: no-main
-      run: test "$(git rev-parse --abbrev-ref HEAD)" != "main"
+      # Blocks pushing from main and pushing to main (e.g. `git push origin HEAD:main`).
+      use_stdin: true
+      run: test "$(git rev-parse --abbrev-ref HEAD)" != "main" && ! grep -q " refs/heads/main "
     - name: check
       run: pnpm check:all
     - name: test

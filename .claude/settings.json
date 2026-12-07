@@ -116,7 +116,12 @@
       "Bash(git diff *--output*)",
       "Bash(git log *--output*)",
       "Bash(git diff *--no-index*)",
-      "Bash(pnpm --filter @songnoi/web db:deploy*)"
+      "Bash(pnpm --filter @songnoi/web db:deploy*)",
+      "Bash(pnpm -F @songnoi/web db:deploy*)",
+      "Bash(pnpm db:deploy*)",
+      "Bash(pnpm --filter @songnoi/web exec prisma migrate deploy*)",
+      "Bash(pnpm exec prisma migrate deploy*)",
+      "Bash(npx prisma migrate deploy*)"
     ]
   },
   "hooks": {
