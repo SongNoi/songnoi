@@ -6,7 +6,7 @@ paths:
   - "apps/web/src/**/application/validation/**"
 ---
 # ฟอร์ม: React Hook Form + Zod + Server Action
-> override: SongNoi-owned copy of int 0.12.0 `stacks/nextjs/.../react-hook-form.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
+> override: SongNoi-owned copy of int 0.13.0 `stacks/nextjs/.../react-hook-form.md` (stack: none, plan D2 = C): only `paths:` and these override lines differ; copy int updates by hand.
 
 ใช้กับทุกฟอร์มใน `src/` ฟอร์มที่ไม่ใช้ RHF ทำตามหัวข้อ "ฟอร์มธรรมดา", "error จาก server" (ส่วนที่ไม่ใช่ `setError`), "Accessibility" และ "ทดสอบ" (ข้อที่ใช้กับฟอร์มนั้นได้)
 
