@@ -537,13 +537,10 @@ describe("AC19 option answers: accepted and normalised", () => {
   })
 
   it.each(TYPES)('AC19 %s: Thai "Other" text is trimmed and otherwise kept', (type) => {
-    expectAccepted(
-      answer(type, { optionIds: ["other"], other: "\t ไลน์ ที่ทำงาน \n" }, WITH_OTHER),
-      {
-        optionIds: ["other"],
-        other: "ไลน์ ที่ทำงาน",
-      },
-    )
+    expectAccepted(answer(type, { optionIds: ["other"], other: "\t ไลน์ ที่ทำงาน \n" }, WITH_OTHER), {
+      optionIds: ["other"],
+      other: "ไลน์ ที่ทำงาน",
+    })
   })
 
   it("AC19 checkbox keeps optionIds in answer order (not config order)", () => {
