@@ -119,7 +119,7 @@ int work items or inside 004/005).
 - [x] **S8 DESIGN.md** (S) (R7) ทดสอบแยก: doctor §1 no longer lists it.
 - [x] **S9 Principles** (S) (R8) ทดสอบแยก: every `constitution §n` cite in code still resolves
       (`git grep -n 'constitution'`) Done: per D6.
-- [ ] **G2-M2** Gate 2
+- [x] **G2-M2** Gate 2
 
 ## Milestone M3: retire the songnoi SDLC
 
