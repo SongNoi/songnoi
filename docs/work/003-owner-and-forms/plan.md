@@ -202,8 +202,9 @@ Other auth files:
 - `modules/auth/admin/sign-up-input.ts` (pure Zod, no `server-only`). The hook and the client
   form share it, so invalid input never spends a rate-limit slot.
 - `modules/auth/admin/client.ts`: `createAuthClient({ basePath: "/api/auth/admin" })` from
-  `better-auth/client`. `ADMIN_AUTH_BASE_PATH` moves to this file, or to a tiny `paths.ts`, so the
-  client never imports `server-only` code.
+  `better-auth/client`. `ADMIN_AUTH_BASE_PATH` moves to this file (`instance.ts` re-exports it), so the
+  client never imports `server-only` code. It passes `customFetchImpl` that looks `fetch` up per call,
+  because Better Auth otherwise captures the global `fetch` at import (the browser unit test mocks it).
 - `modules/auth/admin/guard.ts` gains `signOutAdmin()`:
   `getAdminAuth().api.signOut({ headers: await headers() })`.
 
@@ -335,8 +336,9 @@ unreachable. Publish runs in this order, writing nothing until the last step:
 
 **`modules/owner/actions.ts`:**
 
-- `signOut = defineAction({ auth: "admin", input: z.object({}), handler })`, where the handler
-  calls `useCases.owner.signOut()`.
+- `signOut = defineAction({ auth: "admin", input: z.undefined(), handler })`, where the handler
+  calls `useCases.owner.signOut()`. (Implemented with `z.undefined()`, not `z.object({})`: callers and
+  T013 call `signOut(undefined)`.)
 - No domain/application files, because there is no rule to hold. This follows the
   `modules/preferences` precedent.
 
@@ -368,10 +370,13 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   with the 8–128 hint.
   - Errors appear per field (`aria-invalid` plus `aria-describedby`) and in a `role="alert"`
     summary.
-  - A `403` shows "sign-up closed" with a link to sign-in. On success the form calls
-    `router.replace("/")`.
+  - A `403` shows "sign-up closed" with a link to sign-in (a plain `<a>`: `next/link` needs the Next
+    runtime, which the browser unit test lacks). On success the form calls `router.replace("/")`.
+  - Both auth forms share `app/(admin)/auth-field.tsx` (labelled input with hint/error ids, and the
+    always-present `role="alert"` summary).
 - `sign-in/page.tsx` with `sign-in-form.tsx` (client): `401` shows the single "email or password
-  is wrong" text, and `429` shows "too many attempts, wait N s" (`X-Retry-After`).
+  is wrong" text, and `429` shows "too many attempts, wait N s" (`X-Retry-After`). Client checks
+  (valid email, non-empty password) run first, as on sign-up.
 - `(signed-in)/layout.tsx`: a nav with the app name, a link to forms and `sign-out-button.tsx`
   (client, calls `signOut`, then `/sign-in`).
 - `(signed-in)/page.tsx` replaces the old welcome page and shows the form list.
@@ -397,7 +402,8 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 
 - `admin.auth.{signUp,signIn,signOut}.*`, including `signUp.closed`,
   `signIn.invalidCredentials`, `signIn.rateLimited` (`{seconds}`) and the field errors
-  `nameRequired`, `emailInvalid`, `passwordLength`.
+  `nameRequired`, `emailInvalid`, `passwordLength`; sign-in adds `emailInvalid` and `passwordRequired`.
+- `admin.nav.label` (nav landmark name), `admin.forms.title` and `admin.forms.empty.{title,body}`.
 - `admin.forms.*`: list, empty state, create, `titleErrors.{blank,tooLong}`,
   `status.{draftOnly,published,publishedChanges,draftUnreadable,publishedDraftUnreadable}`
   (`{version}`; the last two are "draft cannot be read" / "อ่านฉบับร่างไม่ได้" and "published
@@ -500,6 +506,7 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
 - `src/composition.ts` — wire `forms` and `owner`.
 - `src/app/(admin)/page.tsx` — removed (moves into `(signed-in)`).
 - `src/app/(admin)/require-admin-page.ts` — new, page guard and redirects.
+- `src/app/(admin)/auth-field.tsx` — new, shared labelled auth input and alert summary.
 - `src/app/(admin)/local-time.tsx` — new, client time formatting.
 - `src/app/(admin)/sign-up/{page.tsx,sign-up-form.tsx}` — new.
 - `src/app/(admin)/sign-in/{page.tsx,sign-in-form.tsx}` — new.

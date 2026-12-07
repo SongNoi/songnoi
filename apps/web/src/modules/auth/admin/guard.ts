@@ -22,3 +22,8 @@ export async function requireAdmin(
   if (!session) throw new AppException("UNAUTHORIZED", "Please sign in as an admin.")
   return session
 }
+
+/** Ends the current request's admin session (R5); `nextCookies()` clears the cookie. */
+export async function signOutAdmin(auth: AdminAuth = getAdminAuth()): Promise<void> {
+  await auth.api.signOut({ headers: await nextHeaders() })
+}

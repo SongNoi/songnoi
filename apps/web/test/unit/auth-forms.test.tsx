@@ -1,7 +1,7 @@
 import { NextIntlClientProvider } from "next-intl"
 import { act, type ComponentType } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, assert, describe, expect, it, vi } from "vitest"
 import { userEvent } from "vitest/browser"
 import en from "../../messages/en.json"
 import th from "../../messages/th.json"
@@ -50,7 +50,9 @@ function render(Form: ComponentType, locale: Locale): HTMLElement {
 
 afterEach(() => {
   for (const { root, container } of mounted.splice(0)) {
-    act(() => root.unmount())
+    act(() => {
+      root.unmount()
+    })
     container.remove()
   }
   vi.restoreAllMocks()
@@ -69,7 +71,8 @@ function mockServer500() {
 function input(container: HTMLElement, selector: string): HTMLInputElement {
   const el = container.querySelector<HTMLInputElement>(selector)
   expect(el, selector).not.toBeNull()
-  return el as HTMLInputElement
+  assert(el) // narrows the type for the caller
+  return el
 }
 
 async function submit(container: HTMLElement) {
@@ -77,7 +80,8 @@ async function submit(container: HTMLElement) {
     'form button[type="submit"], form button:not([type])',
   )
   expect(button, "submit button").not.toBeNull()
-  await userEvent.click(button as HTMLButtonElement)
+  assert(button)
+  await userEvent.click(button)
 }
 
 /** The request paths the form sent, e.g. `/api/auth/admin/sign-up/email`. */

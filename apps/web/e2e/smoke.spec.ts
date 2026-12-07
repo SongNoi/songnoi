@@ -2,19 +2,19 @@ import { expect, test } from "@playwright/test"
 
 import { trackThirdPartyRequests } from "./same-origin"
 
-test("home page renders in English by default", async ({ page, baseURL }) => {
+// Runs on /sign-in, which answers whether or not an owner exists (no owner: it leads to
+// /sign-up, under the same layout), so these tests never depend on admin.spec.ts (decision 10).
+test("admin pages render in English by default", async ({ page, baseURL }) => {
   const offenders = trackThirdPartyRequests(page, baseURL)
-  await page.goto("/")
+  await page.goto("/sign-in")
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome to SongNoi")
   expect(offenders, "third-party requests").toEqual([])
 })
 
-test("switching to Thai updates the UI and <html lang>", async ({ page, baseURL }) => {
+test("switching to Thai updates <html lang> and is remembered", async ({ page, baseURL }) => {
   const offenders = trackThirdPartyRequests(page, baseURL)
-  await page.goto("/")
+  await page.goto("/sign-in")
   await page.getByRole("combobox").selectOption("th")
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("ยินดีต้อนรับสู่ SongNoi")
   await expect(page.locator("html")).toHaveAttribute("lang", "th")
 
   // The choice is remembered (cookie set by the setLocale Server Action).

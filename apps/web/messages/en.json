@@ -9,9 +9,50 @@
     }
   },
   "admin": {
-    "home": {
-      "title": "Welcome to SongNoi",
-      "intro": "A self-hosted form builder. Your forms, responses and files never leave this machine."
+    "auth": {
+      "signUp": {
+        "title": "Create the owner account",
+        "intro": "This SongNoi instance has no owner yet. The first account becomes the owner.",
+        "name": "Name",
+        "email": "Email",
+        "password": "Password",
+        "passwordHint": "8 to 128 characters.",
+        "submit": "Create account",
+        "submitting": "Creating account…",
+        "nameRequired": "Enter your name.",
+        "emailInvalid": "Enter a valid email address.",
+        "passwordLength": "Use a password of 8 to 128 characters.",
+        "closed": "Sign-up is closed: this SongNoi instance already has an owner.",
+        "goToSignIn": "Go to sign-in"
+      },
+      "signIn": {
+        "title": "Sign in",
+        "email": "Email",
+        "password": "Password",
+        "submit": "Sign in",
+        "submitting": "Signing in…",
+        "emailInvalid": "Enter a valid email address.",
+        "passwordRequired": "Enter your password.",
+        "invalidCredentials": "The email or password is wrong.",
+        "rateLimited": "Too many attempts. Wait {seconds} s and try again."
+      },
+      "signOut": {
+        "button": "Sign out",
+        "pending": "Signing out…"
+      }
+    },
+    "nav": {
+      "label": "Main"
+    },
+    "forms": {
+      "title": "Forms",
+      "empty": {
+        "title": "No forms yet",
+        "body": "Forms you create will appear here."
+      }
+    },
+    "errors": {
+      "generic": "Something went wrong. Please try again."
     }
   },
   "respond": {

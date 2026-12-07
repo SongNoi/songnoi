@@ -5,10 +5,11 @@ import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api"
 import { nextCookies } from "better-auth/next-js"
 import { getEnv, type Env } from "@/env"
 import { getDb, type Db } from "@/shared/infrastructure/db"
+import { ADMIN_AUTH_BASE_PATH } from "./client"
 import { ownerSignUpInput } from "./sign-up-input"
 
 /** Admin world (form creators). Separate path, cookie prefix, secret and tables (ADR 0002). */
-export const ADMIN_AUTH_BASE_PATH = "/api/auth/admin"
+export { ADMIN_AUTH_BASE_PATH }
 export const ADMIN_COOKIE_PREFIX = "songnoi_admin"
 
 export const ADMIN_SIGN_UP_CLOSED = "ADMIN_SIGN_UP_CLOSED"
