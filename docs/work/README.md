@@ -1,4 +1,9 @@
-# docs/work — spec-driven SDLC
+# docs/work — spec-driven SDLC (archived)
+
+> **Archived 2026-12-07; the process is now int-dev's `/int:*`** (`AGENTS.md`,
+> `.claude/rules/int.md`, [ADR 0015](../adr/0015-adopt-int-dev-process.md)). New work goes in
+> `.claude/plans/`. The folders `000`-`003` are frozen history, kept in place so links from ADRs
+> and code comments still resolve. The skills, agents and hooks named below no longer exist.
 
 SongNoi follows a spec-driven development (SDD) process adapted from GitHub
 [spec-kit's agentic SDD](https://github.github.com/spec-kit/reference/agentic-sdd.html). Every

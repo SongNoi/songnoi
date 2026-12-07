@@ -4,13 +4,13 @@
 
 ## Work item
 
-- Folder: `docs/work/<NNN-slug>/` (or "chore — no work item")
+- Plan: `.claude/plans/<YYYY-MM-DD>-<slug>.plan.md`, milestone and stories (or "size S, no plan")
 - Roadmap phase: MVP / Phase 2 / Phase 3
 
 ## Checklist (see REVIEW.md)
 
-- [ ] Every acceptance criterion is proven by a test or check named in `plan.md`
-- [ ] `plan.md` / `tasks.md` match what was built
+- [ ] Every requirement (R#) and PRD acceptance criterion is proven by a story's isolated test
+- [ ] The plan matches what was built; stories ticked after their commit
 - [ ] Constitution holds: schema-first, `defineField` dogfooding, self-host (no third-party
       calls), admin/respondent separation, no in-house BI
 - [ ] Architecture: boundaries lint passes; mutations use `defineAction`; no new route handler

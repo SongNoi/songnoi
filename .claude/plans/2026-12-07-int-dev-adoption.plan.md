@@ -123,16 +123,21 @@ int work items or inside 004/005).
 
 ## Milestone M3: retire the songnoi SDLC
 
-- [ ] **S10 Remove skills, agents, hook** (M) (R9) ทดสอบแยก: `ls .claude/skills .claude/agents`
+- [x] **S10 Remove skills, agents, hook** (M) (R9) ทดสอบแยก: `ls .claude/skills .claude/agents`
       shows only int files; `git grep scoped-write-guard` empty Done: 11 skills, 8 agents
       (or per D4), `scoped-write-guard.mjs` gone.
-- [ ] **S11 History + ADR** (M) (R10) ทดสอบแยก: links from ADRs and code comments to
+- [x] **S11 History + ADR** (M) (R10) ทดสอบแยก: links from ADRs and code comments to
       `docs/work/` still resolve Done: README banner "archived <date>, process now `/int:*`";
       new ADR (next free number) supersedes constitution §16 and ADR 0006's folder rule;
       CONTRIBUTING, PR template, REVIEW.md updated.
-- [ ] **S12 Doctor + dry run** (S) (R1-R11) ทดสอบแยก: `/int:doctor` no ❌; `/int:flow` on `main`
+- [x] **S12 Doctor + dry run** (S) (R1-R11) ทดสอบแยก: `/int:doctor` no ❌; `/int:flow` on `main`
       says "intent" Done: tables pasted in the PR.
-- [ ] **G2-M3** Gate 2
+      Result 2026-12-07 (int 0.11.0, branch `chore/int-m3-retire-sdlc`): `/int:doctor` checks 0-9 ✅,
+      10 ⚠️ (detects `next` in `apps/web`; `stack: none` by design), no ❌. `/int:flow` here: plan
+      approved, L, M3 stories ticked → converge (no `## Converge` for M3). Changed from the plan: on
+      `main` after merge `/int:flow` reports this plan (approved, M4 open) → build, not "intent";
+      it says "intent" once M4 lands and the status is `done`. Full tables go in the M3 PR.
+- [x] **G2-M3** Gate 2
 
 ## Milestone M4: React Hook Form for admin forms (D5 = C)
 
