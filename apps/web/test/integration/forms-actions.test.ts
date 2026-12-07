@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from "node:timers/promises"
+import { PrismaPg } from "@prisma/adapter-pg"
 import { CURRENT_SCHEMA_VERSION } from "@songnoi/schema"
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import en from "../../messages/en.json"
@@ -15,7 +17,13 @@ const { createDb, getDb } = await import("@/shared/infrastructure/db")
 const { getAdminAuth } = await import("@/modules/auth/admin/instance")
 const { getRespondentAuth } = await import("@/modules/auth/respondent/instance")
 const { readSchema, withTitle } = await import("@/modules/forms/domain/form")
-const { createForm, renameForm, deleteForm } = await import("@/modules/forms/actions")
+const formActions = await import("@/modules/forms/actions")
+const { createForm, renameForm, deleteForm, publishForm } = formActions
+const { publishForm: publishUseCase } = await import("@/modules/forms/application/forms")
+const { prismaFormRepository } =
+  await import("@/modules/forms/infrastructure/prisma-form-repository")
+const { PrismaClient } = await import("@/shared/infrastructure/generated/prisma/client")
+const { AppException } = await import("@/shared/kernel/app-error")
 const { signOut } = await import("@/modules/owner/actions")
 
 const db = createDb(TEST_DATABASE_URL)
@@ -49,6 +57,35 @@ function parsed(raw: unknown) {
   if (!result.ok) throw new Error(`does not parse: ${JSON.stringify(result.issues)}`)
   return result.schema
 }
+
+/**
+ * Barrier on `formVersion.create` (as AC1's on `adminUser.create`): each insert waits until all
+ * `expected` inserts have arrived (or 2 s pass), so both publishes pass every check before either
+ * writes.
+ */
+const barrier = { expected: 0, arrived: 0, open: (): void => undefined, gate: Promise.resolve() }
+function armBarrier(expected: number) {
+  barrier.expected = expected
+  barrier.arrived = 0
+  barrier.gate = new Promise<void>((resolve) => {
+    barrier.open = resolve
+  })
+}
+const raceBase = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: TEST_DATABASE_URL, max: 20 }),
+})
+const raceClient = raceBase.$extends({
+  query: {
+    formVersion: {
+      async create({ args, query }) {
+        barrier.arrived += 1
+        if (barrier.arrived >= barrier.expected) barrier.open()
+        await Promise.race([barrier.gate, sleep(2_000)])
+        return query(args)
+      },
+    },
+  },
+})
 
 let adminCookie = ""
 let respondentCookie = ""
@@ -107,6 +144,7 @@ afterEach(() => {
 
 afterAll(async () => {
   await db.$disconnect()
+  await raceBase.$disconnect()
 })
 
 describe("auth boundary (AC7, non-publish part)", () => {
@@ -276,5 +314,169 @@ describe("delete (AC13)", () => {
     expect(await db.formVersion.count({ where: { formId: form.id } })).toBe(0)
     // Only that form: another form and its version stay.
     expect(await db.formVersion.count({ where: { formId: other.id } })).toBe(1)
+  })
+})
+
+describe("publish auth boundary (AC7, publish part)", () => {
+  it.each([
+    ["no cookie", () => ""],
+    ["a respondent cookie", () => respondentCookie],
+  ])("AC7: publishForm with %s gives UNAUTHORIZED and writes nothing", async (_, cookie) => {
+    const form = await seedForm(rawDraft(TITLE))
+    const before = await counts()
+    setRequest({ cookie: cookie(), locale: "th" })
+    expect(await publishForm({ formId: form.id })).toMatchObject({
+      ok: false,
+      error: { code: "UNAUTHORIZED" },
+    })
+    expect(await counts()).toEqual(before)
+  })
+
+  it("AC7: an unknown form ID gives NOT_FOUND for publish", async () => {
+    const before = await counts()
+    expect(await publishForm({ formId: "no-such-form" })).toMatchObject({
+      ok: false,
+      error: { code: "NOT_FOUND" },
+    })
+    expect(await counts()).toEqual(before)
+  })
+})
+
+describe("publish refusals (AC14, AC10 publish part, AC16 server part)", () => {
+  /** Publishes, expects the refusal, and checks no version was written and the draft is unchanged. */
+  async function expectRefused(formId: string, details: object) {
+    const before = await db.form.findUniqueOrThrow({ where: { id: formId } })
+    const versions = await db.formVersion.count()
+    expect(await publishForm({ formId })).toMatchObject({
+      ok: false,
+      error: { code: "VALIDATION_FAILED", details },
+    })
+    expect(await db.formVersion.count()).toBe(versions)
+    const after = await db.form.findUniqueOrThrow({ where: { id: formId } })
+    expect(after.draftSchema).toEqual(before.draftSchema)
+  }
+
+  it("AC14: a draft with no questions is refused and no version is written", async () => {
+    const form = await seedForm({ ...rawDraft(TITLE), fields: [] })
+    await expectRefused(form.id, { reason: "no_questions" })
+  })
+
+  it("AC14: a draft that changes a v1 question's type is refused with field_type_changed and its label", async () => {
+    const form = await seedForm(
+      { ...rawDraft(TITLE), fields: [{ fieldId: "q1aaaaaaaaaa", type: "number", label: "อายุ" }] },
+      [parsed(rawDraft(TITLE))],
+    )
+    await expectRefused(form.id, {
+      reason: "history",
+      issues: [
+        {
+          code: "field_type_changed",
+          params: { fieldId: "q1aaaaaaaaaa", previousType: "text", type: "number", version: 1 },
+          label: "อายุ",
+        },
+      ],
+    })
+  })
+
+  it("AC10: an unreadable draft is refused with draft_unreadable", async () => {
+    const form = await seedForm(unreadable("Broken"))
+    await expectRefused(form.id, { reason: "draft_unreadable" })
+  })
+
+  it("AC10/AC14: an unreadable earlier version is refused with version_unreadable", async () => {
+    const form = await seedForm(rawDraft("Changed"), [unreadable("Old")])
+    await expectRefused(form.id, { reason: "version_unreadable" })
+  })
+
+  it("AC16: a forced publish with no changes is refused and no row is written", async () => {
+    const draft = parsed(rawDraft(TITLE))
+    const form = await seedForm(draft, [draft])
+    await expectRefused(form.id, { reason: "no_changes" })
+  })
+})
+
+describe("publish (AC15, AC9 publish part)", () => {
+  it("AC15: v1 then v2, each with publishedAt and the parsed draft as schema; draft and slug unchanged", async () => {
+    const draft = rawDraft(TITLE)
+    const form = await seedForm(draft)
+
+    const first = await publishForm({ formId: form.id })
+    expect(first).toEqual({ ok: true, data: { version: 1 } })
+    let after = await db.form.findUniqueOrThrow({
+      where: { id: form.id },
+      include: { versions: { orderBy: { version: "asc" } } },
+    })
+    expect(after.draftSchema).toEqual(draft)
+    expect(after.slug).toBe(form.slug)
+    expect(after.updatedAt.getTime(), "publish updates the form").toBeGreaterThan(
+      form.updatedAt.getTime(),
+    )
+    expect(after.versions.map((v) => [v.version, v.schema])).toEqual([[1, parsed(draft)]])
+    expect(after.versions[0]?.publishedAt).toBeInstanceOf(Date)
+
+    expect((await renameForm({ formId: form.id, title: "ชื่อที่สอง" })).ok).toBe(true)
+    const renamed = (await db.form.findUniqueOrThrow({ where: { id: form.id } })).draftSchema
+    expect(await publishForm({ formId: form.id })).toEqual({ ok: true, data: { version: 2 } })
+    after = await db.form.findUniqueOrThrow({
+      where: { id: form.id },
+      include: { versions: { orderBy: { version: "asc" } } },
+    })
+    expect(after.draftSchema).toEqual(renamed)
+    expect(after.slug).toBe(form.slug)
+    expect(after.versions.map((v) => [v.version, v.schema])).toEqual([
+      [1, parsed(draft)],
+      [2, parsed(renamed)],
+    ])
+    for (const v of after.versions) expect(v.publishedAt).toBeInstanceOf(Date)
+  })
+
+  it(
+    "AC15: two concurrent publishes of one changed draft give one new version and one CONFLICT",
+    { repeats: 5, timeout: 30_000 },
+    async () => {
+      const form = await seedForm(rawDraft("Changed"), [parsed(rawDraft("Published"))])
+      // The extended client keeps every model and $transaction; only its static type differs.
+      const forms = prismaFormRepository(raceClient as unknown as typeof raceBase)
+      armBarrier(2)
+      const results = await Promise.allSettled([
+        publishUseCase({ ownerId, formId: form.id }, { forms }),
+        publishUseCase({ ownerId, formId: form.id }, { forms }),
+      ])
+      expect(barrier.arrived, "both publishes reached formVersion.create").toBe(2)
+      expect(await db.formVersion.count({ where: { formId: form.id } })).toBe(2)
+      const ok = results.filter((r) => r.status === "fulfilled")
+      const failed = results.filter((r) => r.status === "rejected")
+      expect(ok.map((r) => r.value)).toEqual([{ version: 2 }])
+      expect(failed).toHaveLength(1)
+      const reason: unknown = failed[0]?.reason
+      expect(reason).toBeInstanceOf(AppException)
+      expect((reason as InstanceType<typeof AppException>).error.code).toBe("CONFLICT")
+    },
+  )
+
+  it("database-failure edge: formVersion.create throwing gives INTERNAL, no version and no draft change", async () => {
+    const form = await seedForm(rawDraft("Changed"), [parsed(rawDraft("Published"))])
+    const create = vi.spyOn(getDb().formVersion, "create").mockImplementation(() => {
+      throw new Error("simulated-db-failure secret detail")
+    })
+    const result = await publishForm({ formId: form.id })
+    expect(result).toMatchObject({ ok: false, error: { code: "INTERNAL" } })
+    expect(JSON.stringify(result)).not.toMatch(/simulated-db-failure|secret detail/)
+    expect(create).toHaveBeenCalled()
+    const after = await db.form.findUniqueOrThrow({
+      where: { id: form.id },
+      include: { versions: true },
+    })
+    expect(after.versions).toHaveLength(1)
+    expect(after.draftSchema).toEqual(form.draftSchema)
+    expect(after.updatedAt).toEqual(form.updatedAt)
+  })
+})
+
+describe("no single-version action (AC17, app part)", () => {
+  it("AC17: the exported actions are exactly createForm, renameForm, deleteForm, publishForm", () => {
+    expect(Object.keys(formActions).sort()).toEqual(
+      ["createForm", "deleteForm", "publishForm", "renameForm"].sort(),
+    )
   })
 })

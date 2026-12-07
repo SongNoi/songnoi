@@ -10,7 +10,7 @@ const { createDb } = await import("@/shared/infrastructure/db")
 const { getAdminAuth } = await import("@/modules/auth/admin/instance")
 const { readSchema } = await import("@/modules/forms/domain/form")
 const { renameForm } = await import("@/modules/forms/actions")
-const { listForms } = await import("@/modules/forms/queries")
+const { listForms, getFormPage } = await import("@/modules/forms/queries")
 
 const db = createDb(TEST_DATABASE_URL)
 const PLACEHOLDER = "Placeholder title"
@@ -225,5 +225,104 @@ describe("messages (AC10, text part)", () => {
     expect(lookup(th, "admin.forms.status.publishedDraftUnreadable")).toBe(
       "เผยแพร่ v{version} แล้ว, อ่านฉบับร่างไม่ได้",
     )
+  })
+})
+
+describe("form page versions (AC18, data part)", () => {
+  const page = async (id: string) => {
+    const found = await getFormPage(ownerId, id, PLACEHOLDER)
+    if (!found) throw new Error(`form ${id} has no page`)
+    return found
+  }
+
+  it("AC18: versions newest first, each with number, publishedAt and its published title", async () => {
+    const form = await seedForm(
+      parsed(rawDraft("Draft now")),
+      [parsed(rawDraft("ฉบับแรก")), parsed(rawDraft("Second title"))],
+      "2026-01-01T00:00:00Z",
+    )
+    const stored = await db.formVersion.findMany({ where: { formId: form.id } })
+    const at = (n: number) => stored.find((v) => v.version === n)?.publishedAt
+    expect((await page(form.id)).versions).toEqual([
+      { version: 2, title: "Second title", publishedAt: at(2) },
+      { version: 1, title: "ฉบับแรก", publishedAt: at(1) },
+    ])
+    for (const v of (await page(form.id)).versions) expect(v.publishedAt).toBeInstanceOf(Date)
+  })
+
+  it("AC18: a never-published form has an empty version list", async () => {
+    const form = await seedForm(parsed(rawDraft("Never")), [], "2026-01-01T00:00:00Z")
+    expect((await page(form.id)).versions).toEqual([])
+  })
+})
+
+describe("publishBlocked (AC14 and AC16, view part)", () => {
+  const blocked = async (draft: unknown, versions: unknown[]) => {
+    const form = await seedForm(draft, versions, "2026-01-01T00:00:00Z")
+    const found = await getFormPage(ownerId, form.id, PLACEHOLDER)
+    if (!found) throw new Error("no page")
+    return found
+  }
+  const noQuestions = (title: string) => ({ ...rawDraft(title), fields: [] })
+
+  it("supports AC14: a readable draft with changes and readable versions is not blocked", async () => {
+    expect(
+      (await blocked(parsed(rawDraft("Changed")), [parsed(rawDraft("Old"))])).publishBlocked,
+    ).toBeNull()
+    expect((await blocked(parsed(rawDraft("Never")), [])).publishBlocked).toBeNull()
+  })
+
+  it("AC16: a published form with no changes gives no_changes", async () => {
+    const draft = parsed(rawDraft(TITLE))
+    expect((await blocked(draft, [draft])).publishBlocked).toBe("no_changes")
+  })
+
+  it("AC14: a draft with no questions gives no_questions", async () => {
+    expect((await blocked(noQuestions("Empty"), [])).publishBlocked).toBe("no_questions")
+  })
+
+  it("AC10: an unreadable draft gives draft_unreadable", async () => {
+    expect((await blocked(unreadable("Broken"), [])).publishBlocked).toBe("draft_unreadable")
+  })
+
+  it("AC14 (N1): an unreadable earlier version gives version_unreadable, the usual status and the placeholder in its row", async () => {
+    const found = await blocked(parsed(rawDraft("Draft title")), [
+      unreadable("RAW_OLD"),
+      parsed(rawDraft("Second")),
+    ])
+    expect(found).toMatchObject({
+      publishBlocked: "version_unreadable",
+      title: "Draft title",
+      unreadable: false,
+      status: { key: "publishedChanges", version: 2 },
+    })
+    expect(found.versions.map((v) => [v.version, v.title])).toEqual([
+      [2, "Second"],
+      [1, PLACEHOLDER],
+    ])
+    expect(JSON.stringify(found)).not.toMatch(/RAW_OLD|no_such_type/)
+  })
+
+  it.each([
+    [
+      "an unreadable draft and an unreadable earlier version",
+      "draft_unreadable",
+      () => unreadable("Broken"),
+      () => [unreadable("Old")],
+    ],
+    [
+      "no questions and an unreadable earlier version",
+      "no_questions",
+      () => noQuestions("Empty"),
+      () => [unreadable("Old")],
+    ],
+    [
+      "an unreadable earlier version and no changes",
+      "version_unreadable",
+      () => parsed(rawDraft("Same")),
+      () => [unreadable("Old"), parsed(rawDraft("Same"))],
+    ],
+  ])("AC14/AC16 precedence: %s gives %s", async (_, expected, draft, versions) => {
+    expect((await blocked(draft(), versions())).publishBlocked).toBe(expected)
   })
 })

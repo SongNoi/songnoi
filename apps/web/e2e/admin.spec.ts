@@ -297,3 +297,124 @@ test("T023 AC10: deleted in a second tab then renamed shows not-found in th; an 
   const body = await page.locator("body").innerText()
   expect(body).not.toMatch(/RAW_TITLE_NOT_SHOWN|no_such_type|q1aaaaaaaaaa|schemaVersion/)
 })
+
+// ── T034: publish (US3), after T023's blocks ──
+
+/** Fills `{name}` placeholders of a simple (non-plural) message. */
+const fill = (text: string, params: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (_, name: string) => String(params[name]))
+
+const publishButton = (page: Page) =>
+  page.getByRole("button", { name: msg("admin.form.publish.button", "th"), exact: true })
+
+/** Runs `fn` with a Prisma client on the e2e database. */
+async function withDb<T>(fn: (db: PrismaClient) => Promise<T>): Promise<T> {
+  const db = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.E2E_DATABASE_URL }),
+  })
+  try {
+    return await fn(db)
+  } finally {
+    await db.$disconnect()
+  }
+}
+
+test.describe("T034 publish in th, Asia/Bangkok", () => {
+  test.use({ timezoneId: "Asia/Bangkok" })
+
+  test("T034 AC16 AC18 AC19 AC20: publish v1 by keyboard, disabled with reason, rename, v2, version list with BE dates", async ({
+    page,
+    baseURL,
+  }) => {
+    await signIn(page, baseURL)
+    await switchLocale(page, "en", "th")
+    const first = "แบบสำรวจก่อนเผยแพร่"
+    await createByKeyboard(page, "th", first)
+    const formId = new URL(page.url()).pathname.split("/").pop() ?? ""
+
+    // No builder yet: seed one question straight into the draft.
+    await withDb(async (db) => {
+      const { draftSchema } = await db.form.findUniqueOrThrow({ where: { id: formId } })
+      await db.form.update({
+        where: { id: formId },
+        data: {
+          draftSchema: {
+            ...(draftSchema as object),
+            fields: [{ fieldId: "q1aaaaaaaaaa", type: "text", label: "ชื่อของคุณ" }],
+          },
+        },
+      })
+    })
+    await page.reload()
+    await expect(page.getByText(msg("admin.form.versions.none", "th"))).toBeVisible()
+
+    // Publish v1 by keyboard alone.
+    await tabTo(page, publishButton(page))
+    await page.keyboard.press("Enter")
+    await expect(
+      page.getByText(fill(msg("admin.form.publish.success", "th"), { version: 1 })),
+    ).toBeVisible()
+
+    // Nothing left to publish: disabled, with the reason visible and tied to the button.
+    await expect(publishButton(page)).toBeDisabled()
+    const reason = msg("admin.form.publish.blocked.noChanges", "th")
+    await expect(page.getByText(reason)).toBeVisible()
+    const describedBy = (await publishButton(page).getAttribute("aria-describedby")) ?? ""
+    const described = await Promise.all(
+      describedBy
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((id) => page.locator(`[id="${id}"]`).innerText()),
+    )
+    expect(described.join(" ")).toContain(reason)
+
+    // Rename, then publish v2 by keyboard.
+    const second = "แบบสำรวจฉบับที่สอง"
+    await tabTo(page, renameInput(page, "th"))
+    await page.keyboard.press("ControlOrMeta+a")
+    await page.keyboard.type(second)
+    await page.keyboard.press("Enter")
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(second)
+    await expect(publishButton(page)).toBeEnabled()
+    await tabTo(page, publishButton(page))
+    await page.keyboard.press("Enter")
+    await expect(
+      page.getByText(fill(msg("admin.form.publish.success", "th"), { version: 2 })),
+    ).toBeVisible()
+
+    // The version list: newest first, each with its title and its time in Asia/Bangkok, th.
+    const versions = await withDb((db) =>
+      db.formVersion.findMany({ where: { formId }, orderBy: { version: "desc" } }),
+    )
+    expect(versions.map((v) => v.version)).toEqual([2, 1])
+    const list = page.locator("ol").filter({ hasText: first }).filter({ hasText: second })
+    const items = list.locator(":scope > li")
+    await expect(items).toHaveCount(2)
+    for (const [i, title] of [second, first].entries()) {
+      const v = versions[i]
+      if (!v) throw new Error(`version row ${i} missing`)
+      // Computed in Chromium, not Node, so both sides use the same ICU data.
+      const expected = await page.evaluate((iso) => {
+        const date = new Date(iso)
+        const zone = "Asia/Bangkok"
+        const part = (options: Intl.DateTimeFormatOptions) =>
+          new Intl.DateTimeFormat("en", { ...options, timeZone: zone }).format(date)
+        return {
+          full: new Intl.DateTimeFormat("th", {
+            dateStyle: "medium",
+            timeStyle: "short",
+            timeZone: zone,
+          }).format(date),
+          beYear: String(Number(part({ year: "numeric" })) + 543),
+          time: part({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }),
+        }
+      }, v.publishedAt.toISOString())
+      const item = items.nth(i)
+      await expect(item).toContainText(title)
+      await expect(item).toContainText(String(v.version))
+      await expect(item).toContainText(expected.full)
+      await expect(item).toContainText(expected.beYear)
+      await expect(item).toContainText(expected.time)
+    }
+  })
+})
