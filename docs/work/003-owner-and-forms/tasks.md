@@ -28,8 +28,8 @@ Conventions for every task:
 
 ## Phase 1 — Setup
 
-- [ ] T001 [P] Add the e2e database and the rate-limit fixture: `global-setup.ts` creates and migrates `songnoi_e2e` and truncates it; Playwright config gets `globalSetup`, `E2E_DATABASE_URL` (default `…/songnoi_e2e`) and `timezoneId: "Asia/Bangkok"`; `fixtures.ts` extends `test` so each test's browser context sends its own `extraHTTPHeaders: { "x-forwarded-for": "10.<worker>.<test>.1" }` (own 3-per-10 s bucket; no env flag or production change); CI creates the database and sets the variable. The existing smoke tests stay green — `W/e2e/global-setup.ts`, `W/e2e/fixtures.ts`, `W/playwright.config.ts`, `.github/workflows/ci.yml`
-- [ ] T002 [P] Add the integration request harness: mutable mock state for `next/headers` (cookie headers, `cookies().set` stub) and `next-intl/server` (`getLocale`, `getTranslations`), with a helper that signs up or signs in through `adminAuth.handler` and returns the cookie — `W/test/integration/next-request.ts`
+- [x] T001 [P] Add the e2e database and the rate-limit fixture: `global-setup.ts` creates and migrates `songnoi_e2e` and truncates it; Playwright config gets `globalSetup`, `E2E_DATABASE_URL` (default `…/songnoi_e2e`) and `timezoneId: "Asia/Bangkok"`; `fixtures.ts` extends `test` so each test's browser context sends its own `extraHTTPHeaders: { "x-forwarded-for": "10.<worker>.<test>.1" }` (own 3-per-10 s bucket; no env flag or production change); CI creates the database and sets the variable. The existing smoke tests stay green — `W/e2e/global-setup.ts`, `W/e2e/fixtures.ts`, `W/playwright.config.ts`, `.github/workflows/ci.yml`
+- [x] T002 [P] Add the integration request harness: mutable mock state for `next/headers` (cookie headers, `cookies().set` stub) and `next-intl/server` (`getLocale`, `getTranslations`), with a helper that signs up or signs in through `adminAuth.handler` and returns the cookie — `W/test/integration/next-request.ts`
 
 ## Phase 2 — Foundational
 
