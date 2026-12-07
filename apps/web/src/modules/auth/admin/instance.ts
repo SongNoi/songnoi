@@ -33,7 +33,7 @@ export const signUpClosedResponse = () => Response.json(closedBody, { status: 40
 export function createAdminAuth(
   db: Db,
   env: Pick<Env, "APP_URL" | "ADMIN_AUTH_SECRET">,
-  options: { rateLimit?: boolean } = {},
+  options: { rateLimit?: boolean; trustProxyHeaders?: boolean } = {},
 ) {
   return betterAuth({
     appName: "SongNoi",
@@ -48,7 +48,12 @@ export function createAdminAuth(
     session: { modelName: "adminSession" },
     account: { modelName: "adminAccount" },
     verification: { modelName: "adminVerification" },
-    advanced: { cookiePrefix: ADMIN_COOKIE_PREFIX },
+    advanced: {
+      cookiePrefix: ADMIN_COOKIE_PREFIX,
+      // No header read = no client IP: Better Auth then keys the limiter on one shared bucket
+      // ("no-trusted-ip", or 127.0.0.1 in dev/test). disableIpTracking would skip limiting (R5).
+      ipAddress: { ipAddressHeaders: options.trustProxyHeaders ? ["x-forwarded-for"] : [] },
+    },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/sign-up/email") return
@@ -83,6 +88,7 @@ let instance: AdminAuth | undefined
 
 /** Created on first use so `next build` does not need secrets or a database. */
 export function getAdminAuth(): AdminAuth {
-  instance ??= createAdminAuth(getDb(), getEnv())
+  const env = getEnv()
+  instance ??= createAdminAuth(getDb(), env, { trustProxyHeaders: env.TRUST_PROXY_HEADERS })
   return instance
 }

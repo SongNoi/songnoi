@@ -30,8 +30,11 @@ export interface FormRepository {
   }): Promise<{ id: string } | "slug_taken">
   find(ownerId: string, formId: string): Promise<StoredForm | null>
   saveDraft(ownerId: string, formId: string, draftSchema: unknown): Promise<boolean>
-  /** The foreign-key cascade removes every version with the form. */
-  remove(ownerId: string, formId: string): Promise<boolean>
+  /**
+   * The foreign-key cascade removes every version with the form. With `onlyUnpublished`, a form
+   * that has a version is kept and `"published"` returned, so a racing publish wins (R11).
+   */
+  remove(ownerId: string, formId: string, onlyUnpublished?: boolean): Promise<boolean | "published">
   /** Stores version `version` and touches the form's `updatedAt`; `"conflict"` if it exists (R13). */
   addVersion(
     formId: string,
@@ -100,17 +103,21 @@ export async function deleteForm(
   input: { ownerId: string; formId: string; typedName?: string; placeholder: string },
   { forms }: FormDeps,
 ): Promise<void> {
+  const mismatch = () =>
+    new AppException("VALIDATION_FAILED", "The typed name does not match.", {
+      field: "confirmName",
+      reason: "mismatch",
+    })
   const form = await findOrThrow(forms, input.ownerId, input.formId)
-  if (form.versions.length > 0) {
+  const unpublished = form.versions.length === 0
+  if (!unpublished) {
     const name = confirmationName(form.draftSchema, form.versions, input.placeholder)
-    if (normalizeName(input.typedName ?? "") !== normalizeName(name)) {
-      throw new AppException("VALIDATION_FAILED", "The typed name does not match.", {
-        field: "confirmName",
-        reason: "mismatch",
-      })
-    }
+    if (normalizeName(input.typedName ?? "") !== normalizeName(name)) throw mismatch()
   }
-  if (!(await forms.remove(input.ownerId, input.formId))) throw notFound()
+  const removed = await forms.remove(input.ownerId, input.formId, unpublished)
+  // Published after the read: the typed name is now required.
+  if (removed === "published") throw mismatch()
+  if (!removed) throw notFound()
 }
 
 /**

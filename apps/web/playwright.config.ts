@@ -25,6 +25,8 @@ const serverEnv = (baseUrl: string, port: number) => ({
   ADMIN_AUTH_SECRET: process.env.ADMIN_AUTH_SECRET ?? "e2e-admin-secret-0123456789abcdef01234",
   RESPONDENT_AUTH_SECRET:
     process.env.RESPONDENT_AUTH_SECRET ?? "e2e-respondent-secret-0123456789abcdef0",
+  // The per-context x-forwarded-for (e2e/fixtures.ts) stands in for a trusted proxy.
+  TRUST_PROXY_HEADERS: "true",
 })
 const browser = {
   ...devices["Desktop Chrome"],

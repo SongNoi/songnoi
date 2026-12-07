@@ -47,9 +47,13 @@ export function prismaFormRepository(db: Db): FormRepository {
       })
       return count === 1
     },
-    async remove(ownerId, formId) {
-      const { count } = await db.form.deleteMany({ where: owned(ownerId, formId) })
-      return count === 1
+    async remove(ownerId, formId, onlyUnpublished = false) {
+      const where = owned(ownerId, formId)
+      const { count } = await db.form.deleteMany({
+        where: onlyUnpublished ? { ...where, versions: { none: {} } } : where,
+      })
+      if (count === 1) return true
+      return onlyUnpublished && (await db.form.count({ where })) === 1 ? "published" : false
     },
     async addVersion(formId, version, schema, at) {
       try {

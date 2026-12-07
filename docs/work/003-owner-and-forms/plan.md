@@ -64,9 +64,15 @@ route allow-list and `eslint/architecture.mjs` are **unchanged**.
    UI hits the same guard as a direct request. Sign-out is a Server Action (R17).
 4. **Rate limit = Better Auth's built-in rule:** 3 requests per 10 s per client IP on
    `/sign-in/*` and `/sign-up/*`, production only. It counts all attempts, not only failed ones.
-   Without a forwarded client IP, all clients share one bucket. E2E runs the production build with
-   the limiter on and stays deterministic by giving each test its own client IP (see Tests and
-   tools); no env flag or test-only bypass exists.
+   By default the admin instance reads no forwarding header (`advanced.ipAddress.ipAddressHeaders:
+[]`), because a client can send any `X-Forwarded-For` and get a fresh bucket per request
+   (review 1, T041). With no IP, Better Auth keys the limiter on one shared bucket per path
+   (`no-trusted-ip`; `127.0.0.1` in dev/test); `disableIpTracking` is not used, since it skips
+   limiting entirely. `TRUST_PROXY_HEADERS=true` (env, `createAdminAuth` option
+   `trustProxyHeaders`) restores per-client buckets from `x-forwarded-for`; set it only behind a
+   reverse proxy that overwrites that header. E2E runs the production build with the limiter on
+   and opts in, its per-context header standing in for such a proxy (see Tests and tools); no
+   test-only bypass exists.
 5. **Publish is disabled, with a visible reason,** for "no questions" and "cannot be read" too,
    not only for "no changes" (R14). The server still refuses each case.
 6. **Publish is refused when an earlier version cannot be read** (`version_unreadable`): the
@@ -263,7 +269,8 @@ interface FormRepository {
   insert(f: { workspaceId: string; slug: string; draftSchema: unknown }): Promise<{ id: string } | "slug_taken">
   find(ownerId: string, formId: string): Promise<StoredForm | null>   // scoped by workspace.ownerId
   saveDraft(ownerId: string, formId: string, draftSchema: unknown): Promise<boolean>
-  remove(ownerId: string, formId: string): Promise<boolean>           // FK cascade removes versions
+  // FK cascade removes versions; onlyUnpublished keeps a form that has one → "published" (T042)
+  remove(ownerId: string, formId: string, onlyUnpublished?: boolean): Promise<boolean | "published">
   addVersion(formId: string, version: number, schema: FormSchema, at: Date): Promise<"ok" | "conflict">
 }
 createForm({ ownerId, title, language }, { forms }) → { id }
@@ -492,10 +499,9 @@ Routes, all under `app/(admin)`; the root layout and locale switcher stay:
   - The context uses `timezoneId: "Asia/Bangkok"`. Axe runs with `@axe-core/playwright` (already
     a dev dependency).
   - **Rate limit (production build, limiter on):** a Playwright fixture gives each test's browser
-    context its own `extraHTTPHeaders: { "x-forwarded-for": "10.<worker>.<test>.1" }`. Better Auth
-    already keys the limiter on the first `x-forwarded-for` entry by default, so each test gets its
-    own 3-per-10 s bucket and no test makes more than 3 auth posts. No env var, config flag or
-    production code change is needed; production behaviour is exactly as shipped. The first step-9
+    context its own `extraHTTPHeaders: { "x-forwarded-for": "10.<worker>.<test>.1" }`. The e2e
+    web server sets `TRUST_PROXY_HEADERS=true`, so Better Auth keys the limiter on that header and
+    each test gets its own 3-per-10 s bucket; no test makes more than 3 auth posts. The first step-9
     task confirms `next start` passes a client-sent `x-forwarded-for` through: if it did not, all
     contexts would share one bucket and the serial flow would hit `429`, failing loudly.
 
@@ -610,7 +616,7 @@ and **003b forms and publish**.
 | Better Auth upgrade changes hook order, the `returned` shape or the transaction behaviour                                             | AC1/AC2/AC6 assert status, code and exact row counts; Dependabot PRs run them.                                                                                                                                                                                                                                                                                                                                                                    |
 | The trigger's "parent still exists" check misbehaves under cascade                                                                    | AC17 deletes a form with 2 versions (succeeds) and one version directly (rejected), on real Postgres.                                                                                                                                                                                                                                                                                                                                             |
 | Race losers log Better Auth `Failed to create user` errors                                                                            | Expected noise at error level on a fresh instance only; documented in ADR 0014. The `hooks.before` fast path stops all later attempts before any insert.                                                                                                                                                                                                                                                                                          |
-| The rate limiter shares one bucket without a client IP, so an attacker can make the owner wait 10 s windows                           | Better Auth logs a warning once; Nielsen B; 009 documents proxy `x-forwarded-for`.                                                                                                                                                                                                                                                                                                                                                                |
+| The rate limiter shares one bucket without a client IP, so an attacker can make the owner wait 10 s windows                           | The default since T041 (a spoofable header would let attackers skip the limit). Better Auth logs a warning once; Nielsen B; `TRUST_PROXY_HEADERS` in `.env.example`, 009 documents the proxy setup. The respondent instance still reads `x-forwarded-for` by default; respondent sign-in arrives in 005, which must apply the same setting.                                                                                                       |
 | E2E (production build, limiter on) trips the 3-per-10 s limit                                                                         | Each test's context sends its own `x-forwarded-for`, so each has its own bucket; the client Zod check keeps invalid input off the server; no test makes more than 3 auth posts.                                                                                                                                                                                                                                                                   |
 | A failed R4 check blocks container start-up until resolved                                                                            | The message says what to do; decision 8; 009 docs. Pre-release instances very rarely have 2 admins.                                                                                                                                                                                                                                                                                                                                               |
 | The migration file needs a fix after it is first written (the protect hook blocks edits)                                              | Generate the DDL with `migrate diff --script` and review the SQL before writing. A migration counts as **applied** only once merged to `main`; until then this branch's migration may be deleted and regenerated. Doing so requires `prisma migrate reset` on every local, integration (`songnoi_test`) and e2e (`songnoi_e2e`) database that ran the old file, else Prisma reports a checksum mismatch. `db-drift.test.ts` re-checks the result. |
