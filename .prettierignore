@@ -17,6 +17,7 @@ CLAUDE.md
 .claude/rules/agents.md
 .claude/rules/ux-writing.md
 .claude/rules/data-design.md
+.claude/rules/data-protection.md
 .claude/agents/db-reviewer.md
 .claude/agents/a11y-reviewer.md
 .claude/plans/TEMPLATE.md
