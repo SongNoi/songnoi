@@ -11,18 +11,19 @@ Plan (story + Check, รอ Gate 1) → TDD (test ที่ fail ก่อน �
 | Requirement | `/int:intent`, `/int:clarify` | `superpowers:brainstorming` → `.claude/prds/<name>.prd.md` ตาม `.claude/prds/TEMPLATE.md` (L หรือกำกวม) หรือ `## Intent` ใน plan |
 | Design | `/int:plan` | ADR ใน `docs/adr/`, agent Plan, `a11y-reviewer` เมื่อมีหน้าจอใหม่ |
 | Plan | `/int:plan`, `/int:analyze` | `superpowers:writing-plans` → `.claude/plans/` ตาม `.claude/plans/TEMPLATE.md` |
-| Build | `/int:build`, `/int:converge` | `superpowers:test-driven-development`, `superpowers:systematic-debugging` |
-| Review, Verify | `/int:verify` | `/code-review`, `/security-review`, `db-reviewer`, `a11y-reviewer`, `superpowers:verification-before-completion` + verifier ตาม `.claude/rules/agents.md` |
+| Build | `/int:build`, `/int:converge` | `superpowers:test-driven-development`, `superpowers:systematic-debugging`, `modern-web-guidance` (งาน HTML/CSS/JS ฝั่ง client) |
+| Review, Verify | `/int:verify` | `/code-review`, `/security-review` (เกณฑ์ `int:owasp-top-10`), `db-reviewer`, `a11y-reviewer`, `superpowers:verification-before-completion` + verifier ตาม `.claude/rules/agents.md` |
 | Deploy | `/int:pr` | `git push -u` branch งาน + `gh pr create` คนเป็นผู้ merge |
 
 - ตามขนาด: S ไม่ใช้ `brainstorming` และ `writing-plans`, M และ L ใช้ `writing-plans` เขียนไฟล์ plan, `brainstorming` เมื่อ requirement กำกวมหรือต้องมี PRD
 - skill ของ superpowers บันทึกไฟล์ที่ที่เก็บข้างบน ห้ามใช้ `docs/superpowers/`
+- `modern-web-guidance@googlechrome` (Google Chrome) เปิดทุก repo และล็อก commit ของ marketplace ไว้ใน `.claude/settings.json` ทำตาม SKILL.md ของ skill (รัน `modern-web-guidance@latest` ผ่าน `npx -y` หรือ `pnpx` ที่ allow ไว้) ไม่มีเน็ตหรือ Node ต่ำกว่า 22 ให้ทำงานต่อโดยไม่ใช้ guide และบอกในสรุป repo ที่ไม่มีหน้าเว็บตั้ง `"modern-web-guidance@googlechrome": false` ได้ `/int:init` ไม่เปลี่ยนกลับ ได้ skill `chrome-extensions` มาด้วยเพราะอยู่ใน plugin เดียวกัน
 - ไม่ใช้ `using-git-worktrees`, `subagent-driven-development`, `dispatching-parallel-agents`, `requesting-code-review`, `finishing-a-development-branch`, `executing-plans` (เปิด superpowers ทั้ง plugin เพราะ skill ที่ใช้อยู่ใน plugin เดียวกันและแยกเปิดทีละ skill ไม่ได้ ตัวที่ไม่ใช้แค่ไม่เรียก)
 
 ## Slash command ตามขั้น
 `<base>` ในคำสั่ง git ของทุก skill คือ branch ที่งานจะ merge เข้า: `git config branch.<branch งาน>.base` ถ้าตั้งไว้ (โปรเจกต์ที่มีหลาย release line เช่น `git config branch.fix/x.base self-host`) ไม่ตั้งคือ `main`
 
-คนหรือ coordinator ใน Orca สั่งทีละขั้น (worker เรียกผ่าน Skill tool ได้) Claude ไม่เรียก skill เองถ้าไม่ได้ถูกสั่ง และไม่เรียก command ถัดไปต่อเอง ทุกตัวตรวจเงื่อนไขก่อนเริ่มจากไฟล์ ไม่ผ่านให้บอก command ที่ควรเรียกแทนแล้วหยุด `/int:flow` บอกขั้นปัจจุบันแบบอ่านอย่างเดียว skill ที่ไม่มี `int:` นำหน้า (เช่น `intent`, `analyze`) คือ skill ของโปรเจกต์ ไม่ใช่ `/int:intent`
+คนหรือ coordinator ใน Orca สั่งทีละขั้น (worker เรียกผ่าน Skill tool ได้) Claude ไม่เรียก skill ของขั้นเองถ้าไม่ได้ถูกสั่ง (skill how-to ของ stack เช่น `int:nextjs-prisma`, `int:nextjs-better-auth`, `int:nextjs-rbac` เรียกเองได้เมื่องานตรงกับ description) และไม่เรียก command ถัดไปต่อเอง ทุกตัวตรวจเงื่อนไขก่อนเริ่มจากไฟล์ ไม่ผ่านให้บอก command ที่ควรเรียกแทนแล้วหยุด `/int:flow` บอกขั้นปัจจุบันแบบอ่านอย่างเดียว skill ที่ไม่มี `int:` นำหน้า (เช่น `intent`, `analyze`) คือ skill ของโปรเจกต์ ไม่ใช่ `/int:intent`
 - S: `/int:intent` → `/int:build` → `/int:verify` (แค่ Check, Test, Build) → Gate 2 → `/int:pr`
 - M/L: `/int:intent` → `/int:clarify` → `/int:plan` → `/int:analyze` → Gate 1 → `/int:build` → `/int:converge` → `/int:verify` → Gate 2 → `/int:pr` (L: build ถึง Gate 2 ทุก milestone PO เลือกว่าจะเปิด PR ทุก milestone หรือ PR เดียวตอนจบ `/int:pr` บันทึกเป็นบรรทัด `PR ของ L:` ใต้ `### คำตอบ Gate 1`)
 - รู้ขั้นจากไฟล์ (ข้อแรกที่ตรง): อยู่บน main ไม่มี plan → intent · branch งานที่ไม่มี plan ของ branch นี้ แต่แก้ไฟล์ `.md` ที่ชื่อมี plan/spec/prd นอก `.claude/plans/` → เตือน ไม่เดา · branch งานที่ไม่มี plan ของ branch นี้ (งาน S) ยังไม่มี commit → build, มี commit → verify แล้วรอ Gate 2 → pr · plan มีแค่ Intent หรือยังไม่มี Requirements แต่มีป้าย `[NEEDS CLARIFICATION: …]` ค้าง → clarify · มี `## Clarify` (คำถามที่ตอบแล้ว หรือ "ไม่มี") แต่ไม่มี Requirements → plan · `draft` ไม่มีบรรทัด `Analyze: สะอาด` → analyze · `draft` มีบรรทัดนั้น → รอ Gate 1 · `approved` + story ค้าง → build · story ของ milestone ครบ ไม่มี `## Converge` ของ milestone ที่เขียนว่า `ครบ` → converge · converge ครบ `G2-M<n>` ไม่ติ๊ก → verify แล้วรอ Gate 2 · `G2-M<n>` ติ๊ก ยังไม่มี PR → pr · PR ที่มี milestone สุดท้าย merged → done
@@ -77,6 +78,7 @@ Plan (story + Check, รอ Gate 1) → TDD (test ที่ fail ก่อน �
 ## ข้อตรวจตอน review (`/code-review` ใช้หัวข้อนี้)
 - ตรงกับ Requirements ของ plan, ไม่มีงานนอกขอบเขต, ไม่มี secret หรือข้อมูลส่วนบุคคลใน log
 > override: Also run the product passes in `REVIEW.md` (brief and constitution principles, the two auth worlds, self-host); breaking a MUST principle is Important.
+- คอลัมน์ใหม่หรือที่เปลี่ยนความหมายมีระดับใน `## ระดับข้อมูล` ของ plan และป้องกันตาม `.claude/rules/data-protection.md` คอลัมน์ระดับอ่อนไหวหรือความลับ, crypto หรือ key ต้องผ่าน `/security-review` ด้วย `int:owasp-top-10` หมวด A04
 - โค้ดทำตาม rule ใน `.claude/rules/stack/` ที่ `paths:` ตรงกับไฟล์ที่แก้ (เช่นฟอร์มตาม `react-hook-form.md`)
 > override: `stack: none`: SongNoi's stack rules are `.claude/rules/forms.md` and `.claude/rules/prisma.md` (project-owned, `apps/web/` paths), plus `architecture.md`, `db.md`, `schema.md` and `ui.md`; review against the ones whose `paths:` match.
 - Important คือสิ่งที่ทำให้ระบบพัง ข้อมูลรั่ว หรือผิดนโยบาย เรื่องชื่อและสไตล์เป็น Nit

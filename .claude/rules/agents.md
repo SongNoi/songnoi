@@ -14,7 +14,7 @@
 | Build | ไม่ใช้ ยกเว้น build พัง: general-purpose แก้ build (brief: คำสั่งที่พัง + error) |
 | Converge | ทุกงาน M/L (M ตอนจบ, L ทุก milestone): agent Plan (อ่านอย่างเดียว) brief converge |
 | Review | ทุกงาน M/L: `/code-review` ผู้รีวิวต้องไม่ใช่คนเขียน |
-| Reviewer เฉพาะทาง | ตาม diff: `/security-review` (auth, API, ข้อมูลส่วนบุคคล, secret, upload, input จากภายนอก), `db-reviewer` (schema, migration, query: `prisma/`, db-functions, `supabase/migrations/`, SQL), `a11y-reviewer` (UI ที่โต้ตอบได้) |
+| Reviewer เฉพาะทาง | ตาม diff: `/security-review` (auth, permission/authz, API, ข้อมูลส่วนบุคคล, secret, upload, input จากภายนอก, คอลัมน์ระดับอ่อนไหวหรือความลับ, crypto, key, export ข้อมูลส่วนบุคคล · ใช้ skill `int:owasp-top-10` หมวดที่ตรงกับ diff เป็นเกณฑ์ เรื่องข้อมูลและ crypto ใช้หมวด A04), `db-reviewer` (schema, migration, query: `prisma/`, db-functions, `supabase/migrations/`, SQL), `a11y-reviewer` (UI ที่โต้ตอบได้) |
 | Verify ก่อน Gate 2 | ทุกงาน M/L: verifier = general-purpose ใน context ใหม่ (ใน Orca เป็น worker แยก) brief verifier |
 | E2E | ประเมิน (งาน L หรือแตะ flow หลัก): subagent รัน e2e แล้วกรอง log เหลือเฉพาะที่ fail |
 | Deploy, Docs | ไม่ใช้ |

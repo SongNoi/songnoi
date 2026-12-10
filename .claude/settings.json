@@ -20,7 +20,9 @@
       "Bash(git commit *)",
       "Read(./.env.example)",
       "Bash(git log *)",
-      "Bash(pnpm check:all)"
+      "Bash(pnpm check:all)",
+      "Bash(npx -y modern-web-guidance@latest *)",
+      "Bash(pnpx modern-web-guidance@latest *)"
     ],
     "ask": ["Bash(git push *)", "Bash(pnpm add *)", "Bash(pnpm remove *)"],
     "deny": [
@@ -135,7 +137,6 @@
       "Bash(git push *+*)",
       "Bash(git reset --hard)",
       "Bash(git reset * --hard*)",
-      "Bash(git reset * --hard*)",
       "Bash(pnpm deploy:prod *)"
     ]
   },
@@ -191,10 +192,18 @@
         "source": "github",
         "repo": "iNT-Mahidol/int-dev"
       }
+    },
+    "googlechrome": {
+      "source": {
+        "source": "github",
+        "repo": "GoogleChrome/modern-web-guidance",
+        "ref": "583b65a74d801452949eee62242c1e432b804b1e"
+      }
     }
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
-    "int@int-dev": true
+    "int@int-dev": true,
+    "modern-web-guidance@googlechrome": true
   }
 }
