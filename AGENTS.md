@@ -1,4 +1,4 @@
-int-dev: 0.20.1
+int-dev: 0.34.0
 stack: none
 design: client
 

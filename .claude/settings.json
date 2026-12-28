@@ -137,7 +137,20 @@
       "Bash(git push *+*)",
       "Bash(git reset --hard)",
       "Bash(git reset * --hard*)",
-      "Bash(pnpm deploy:prod *)"
+      "Bash(pnpm deploy:prod *)",
+      "Bash(git commit *--no-verify*)",
+      "Bash(git commit * -n)",
+      "Bash(git commit * -n *)",
+      "Bash(git commit -nm *)",
+      "Bash(git commit -anm *)",
+      "Bash(git push *--no-verify*)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main)",
+      "Bash(git push *:main *)",
+      "Bash(git push *refs/heads/main)",
+      "Bash(git push *refs/heads/main *)",
+      "Bash(git push *--all*)",
+      "Bash(git push *--mirror*)"
     ]
   },
   "hooks": {

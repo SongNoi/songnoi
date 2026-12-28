@@ -18,6 +18,9 @@ model: sonnet
 - ใช้ element ที่ถูกความหมาย (button, a, heading) ก่อน ARIA, รูปที่มีความหมายมี alt
 - contrast ตาม token ใน DESIGN.md, ไม่สื่อความด้วยสีอย่างเดียว, ขนาดเป้ากดอย่างน้อย 24px
 
+## ตรวจ helper text
+- ตามหมวด "helper text" ของ `.claude/rules/ux-writing.md` ระดับตามหมวด "ตรวจก่อนส่ง" ของไฟล์นั้น
+
 ## ผล
 - ไม่เกิน 10 ข้อ ทุกข้อ `file:line` + ปัญหา + วิธีแก้หนึ่งบรรทัด แยกหัวข้อ Important กับ Nit
 - ไม่แปะโค้ดหรือ log ไม่เจอปัญหาให้ตอบ "ไม่พบปัญหา"

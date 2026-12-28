@@ -20,6 +20,7 @@ CLAUDE.md
 .claude/rules/data-protection.md
 .claude/agents/db-reviewer.md
 .claude/agents/a11y-reviewer.md
+.claude/agents/mockup-builder.md
 .claude/plans/TEMPLATE.md
 .claude/prds/TEMPLATE.md
 .claude/rules/forms.md
