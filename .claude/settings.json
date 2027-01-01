@@ -150,7 +150,15 @@
       "Bash(git push *refs/heads/main)",
       "Bash(git push *refs/heads/main *)",
       "Bash(git push *--all*)",
-      "Bash(git push *--mirror*)"
+      "Bash(git push *--mirror*)",
+      "Bash(docker compose down *-v*)",
+      "Bash(docker compose * down *-v*)",
+      "Bash(docker-compose down *-v*)",
+      "Bash(docker-compose * down *-v*)",
+      "Bash(docker volume rm *)",
+      "Bash(docker volume remove *)",
+      "Bash(docker volume prune*)",
+      "Bash(docker system prune *--volumes*)"
     ]
   },
   "hooks": {
