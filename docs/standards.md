@@ -75,7 +75,8 @@ files and `pnpm-lock.yaml`.
 
 - Every acceptance criterion maps to a test or check (see each work item's `plan.md`).
 - Unit tests in `test/unit`, integration in `test/integration` (real Postgres), E2E in `e2e/`.
-- Bugs: commit a failing test first, then fix without editing it.
+- Bugs: fix the root cause; add a regression test in the test round, after the owner has checked
+  the change and asked for tests. When a test fails, fix the code, not the test.
 - Browser parity (packages that run in the browser, e.g. `@songnoi/schema`): shared tests run in
   both Node (`pnpm test`) and Chromium (`pnpm test:browser`). Node-only tests live in `test/node`,
   Chromium-only tests in `test/browser`. Set `PLAYWRIGHT_CHROMIUM_PATH` to a Chromium binary if

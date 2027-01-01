@@ -24,7 +24,8 @@ tools read verbatim (`สถานะ:`, `draft`/`approved`/`done`, `Analyze: �
 `## Clarify`, `## Requirements`, `## Converge`). Finished work items `docs/work/000-003` are
 frozen history.
 
-Bug fixes start with a failing test that reproduces the bug; the fix must not edit that test.
+Bug fixes carry a regression test that reproduces the bug, written after the owner has checked
+the fix (`.claude/rules/int.md`). When a test fails, fix the code, not the test.
 
 ## Setup
 
