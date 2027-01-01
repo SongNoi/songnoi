@@ -8,7 +8,7 @@ in `.claude/rules/int.md`), against the diff, its plan in `.claude/plans/` (and 
 
 - Every R# of the plan (and every acceptance criterion of the PRD) is implemented **and** proven
   by the story's isolated test.
-- Bug fixes include a failing-first test that was not edited by the fix.
+- Bug fixes include a regression test; no test was weakened to make it pass.
 - Every `[x]` story in the plan is actually done in the diff.
 - No work from a later roadmap phase than the plan's Intent states.
 

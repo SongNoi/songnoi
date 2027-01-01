@@ -1,6 +1,6 @@
 # SongNoi Constitution
 
-Version: 2.0.0 · Ratified: 2026-11-04 · Last amended: 2026-12-07
+Version: 3.0.0 · Ratified: 2026-11-04 · Last amended: 2027-01-01
 
 SongNoi's product and engineering principles. The process lives in `.claude/rules/int.md`
 (int-dev's process constitution); an override line there makes every Constitution check
@@ -41,8 +41,9 @@ written justification in the plan's Constitution check).
 10. **Server Actions for mutations — MUST** (ADR 0005). Every action is built with
     `defineAction` and declares `auth`. Route handlers exist only on the allow-listed paths
     (auth, health, file upload/download, CSV export, external REST API / embed).
-11. **Test first where it proves something — MUST.** Every acceptance criterion maps to a test
-    or a runnable check. Bugs start with a failing test that the fix does not edit. Domain and
+11. **Tested where it proves something — MUST.** Every acceptance criterion maps to a test
+    or a runnable check. Bug fixes carry a regression test, written in the test round after the
+    owner's check; a failing test is fixed in the code, never by weakening the test. Domain and
     schema code is unit-tested; DB behaviour is integration-tested against real Postgres.
 12. **Type safety — MUST.** TypeScript `strict` + `noUncheckedIndexedAccess`; no `any` without
     a comment explaining why.

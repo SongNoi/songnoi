@@ -1,5 +1,10 @@
 # Git hooks, installed by `pnpm install` (see the root `prepare` script).
 # Same commands as CLAUDE.md "Commands"; based on the int 0.10.0 template.
+# pre-push runs no tests: they run in /int:verify and /int:release.
+# output: only totals and the output of failed commands.
+output:
+  - summary
+  - failure
 pre-commit:
   jobs:
     - name: prettier
@@ -29,7 +34,5 @@ pre-push:
       run: test "$(git rev-parse --abbrev-ref HEAD)" != "main" && ! grep -q " refs/heads/main "
     - name: check
       run: pnpm check:all
-    - name: test
-      run: pnpm test
     - name: build
       run: pnpm build

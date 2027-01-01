@@ -1,13 +1,15 @@
-int-dev: 0.34.0
+int-dev: 0.37.0
 stack: none
 design: client
 
 ## Commands
 
 - Check: pnpm check:all (ต้องผ่านทุกตัว)
-- Test: pnpm test (เขียวทั้งหมด ห้ามข้ามหรือลบ test ที่ fail)
+- Test: pnpm test (เขียวทั้งหมด ห้ามข้ามหรือลบ test ที่ fail ไม่มี e2e)
 - Build: pnpm build
-- Gate 2: pnpm test:integration && pnpm build && pnpm --filter @songnoi/web e2e (คำสั่งตรวจก่อน Gate 2 เพิ่มจาก Check, Test, Build เช่น CI ในเครื่อง)
+- Gate 2: pnpm test:integration && pnpm build (คำสั่งตรวจก่อน Gate 2 เพิ่มจาก Check, Test, Build เช่น CI ในเครื่อง ไม่มี e2e)
+- E2E: pnpm --filter @songnoi/web e2e (รันเฉพาะตอน release ด้วย /int:release)
+- Local: docker compose up -d --build --wait --remove-orphans (เปิดระบบให้เจ้าของลองก่อนเขียน test)
 
 More: `pnpm test:browser` (shared unit tests in Chromium; set `PLAYWRIGHT_CHROMIUM_PATH` if
 Playwright's Chromium is not installed), one test file `pnpm vitest run <path>`, integration
@@ -15,11 +17,11 @@ and e2e need Postgres (`docker compose up -d postgres`), e2e runs after `pnpm bu
 
 ## Verifying your work
 
-รันทั้งสามคำสั่งก่อนรายงานว่างานเสร็จ และแนบผลลัพธ์ ถ้า test fail ให้แก้โค้ด ไม่ใช่แก้ test
+ก่อนรายงานว่า story เสร็จ รัน Check กับ Build และแนบผลลัพธ์ ส่วน Test กับ Gate 2 รันใน /int:verify หลังเจ้าของตรวจโค้ดและสั่ง test ยังไม่ได้รันห้ามรายงานว่าผ่าน ถ้า test fail ให้แก้โค้ด ไม่ใช่แก้ test
 
 ## Workflow
 
-อ่าน .claude/plans/<YYYY-MM-DD>-<slug>.plan.md ก่อนเริ่ม ทำตาม 5 ขั้นใน .claude/rules/int.md commit ทีละ story แล้วติ๊ก story หลัง commit นั้น เดินตามขั้นด้วย /int:intent → /int:clarify → /int:plan → /int:analyze → /int:build → /int:converge → /int:verify → /int:pr ไม่รู้ว่าอยู่ขั้นไหนใช้ /int:flow
+อ่าน .claude/plans/<YYYY-MM-DD>-<slug>.plan.md ก่อนเริ่ม ทำตาม 5 ขั้นใน .claude/rules/int.md commit ทีละ story แล้วติ๊ก story หลัง commit นั้น โค้ดครบแล้วหยุดให้เจ้าของอ่านและลองก่อนเขียน test เดินตามขั้นด้วย /int:intent → /int:clarify → /int:plan → /int:analyze → /int:build → เจ้าของตรวจ → /int:build (รอบ test) → /int:verify → /int:pr ไม่รู้ว่าอยู่ขั้นไหนใช้ /int:flow
 
 ## SongNoi
 
@@ -39,8 +41,8 @@ Non-negotiable design rules (brief §2):
 
 Conventions: TypeScript `strict`, no `any` without a comment explaining why. English for code,
 comments, docs and commit messages; Conventional Commits. Plan and PRD bodies are English, but
-the Thai headings and markers the int tools read stay verbatim. Bugs: commit a failing test
-first, then fix without editing it. Path-scoped rules live in `.claude/rules/`; with `stack: none` the stack rules are
+the Thai headings and markers the int tools read stay verbatim. Bugs: fix the root cause; the regression
+test is written in the test round (after the owner's check), and a failing test is fixed in the code. Path-scoped rules live in `.claude/rules/`; with `stack: none` the stack rules are
 `.claude/rules/forms.md` and `.claude/rules/prisma.md` (there is no `.claude/rules/stack/`).
 
 ## Things Claude gets wrong

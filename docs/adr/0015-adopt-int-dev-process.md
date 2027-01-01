@@ -15,6 +15,10 @@ hooks, a deny list and a doctor check. Running both meant two names for the same
 (`/intent` vs `/int:intent`), two places for plans and two constitutions. The owner chose one
 standard for every repo (plan D1 = C, 2026-12-07).
 
+> Note (int-dev 0.37.0): the `converge` step is now part of `/int:verify`; the current order is in
+> `.claude/rules/int.md`. Tests are written after the owner's check, so bug fixes no longer start with a
+> failing test (constitution 3.0.0, §11).
+
 ## Decision
 
 1. **The process is int-dev's.** `.claude/rules/int.md` is the process constitution; `AGENTS.md`
